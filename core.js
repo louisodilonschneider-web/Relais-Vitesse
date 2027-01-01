@@ -1,7 +1,7 @@
 'use strict';
 /* RELAIS VITESSE — noyau : utilitaires, stockage, règles de l'article, calculs.
    Aucune donnée d'élève dans ce dossier : tout vit dans le navigateur de l'appareil. */
-const VERSION = 'V01 · 1er janvier 2027';
+const VERSION = 'V02 · 1er janvier 2027';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);

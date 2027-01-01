@@ -1,5 +1,5 @@
 /* Hors ligne : réseau d'abord, copie locale si le stade n'a pas de réseau. */
-const C = 'relaisV-01', F = ['./', 'index.html', 'style.css', 'core.js', 'sync.js', 'media.js', 'contenu.js', 'ui.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'fonts/inter.woff2'];
+const C = 'relaisV-02', F = ['./', 'index.html', 'style.css', 'core.js', 'sync.js', 'media.js', 'contenu.js', 'ui.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'fonts/inter.woff2', 'images/zone-libre.webp', 'images/zone-retrecie.webp', 'images/zone-signalee.webp', 'images/zone-regulee.webp'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('relaisV-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
