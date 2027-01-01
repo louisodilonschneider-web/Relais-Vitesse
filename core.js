@@ -1,7 +1,7 @@
 'use strict';
 /* RELAIS VITESSE — noyau : utilitaires, stockage, règles de l'article, calculs.
    Aucune donnée d'élève dans ce dossier : tout vit dans le navigateur de l'appareil. */
-const VERSION = 'V02 · 1er janvier 2027';
+const VERSION = 'V03 · 1er janvier 2027';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -65,7 +65,7 @@ const classesList = () => ents(DB.get('classes')).filter(c => c.info).map(c => (
 const studentsOf = cid => ents(CL(cid).students).sort((a, b) => (a.first || '').localeCompare(b.first || '', 'fr', { sensitivity: 'base' }) || (a.last || '').localeCompare(b.last || ''));
 const ini = x => (String(x || '').match(/[A-Za-zÀ-ÿ]/) || [''])[0].toUpperCase();
 const sname = s => s ? `${s.first || ''}${s.last ? ' ' + ini(s.last) + '.' : ''}`.trim() : 'Élève retiré';
-const nm = (cid, sid) => esc(sname(CL(cid).students?.[sid]));
+const nm = (cid, sid) => esc(sname(CL(cid).students?.[sid])).replace(/ (?=\S{1,2}$)/, '\u00a0'); // l'initiale ne part pas seule à la ligne
 const lessonsOf = cid => ents(CL(cid).lessons).sort((a, b) => a.num - b.num || (a.createdAt || 0) - (b.createdAt || 0));
 const att = (cid, lid, sid) => CL(cid).att?.[lid]?.[sid] || 'P';
 const presents = (cid, lid) => studentsOf(cid).filter(s => att(cid, lid, s.id) === 'P');
