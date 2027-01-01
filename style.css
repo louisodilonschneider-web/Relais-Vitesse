@@ -114,3 +114,5 @@ td a,.lnk{color:#6b4e00;font-weight:600;background:none;border:0;padding:0;text-
 @media(max-width:640px){.ttl b,.ttl span{white-space:normal;overflow:visible}.ttl b{font-size:16px;line-height:1.2}.ttl span{line-height:1.25}.top .in{padding-block:6px}.top .btn{padding-inline:12px}}
 .fw{grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr))}
 @media(max-width:640px){.tabs{gap:0}.tabs button{padding-inline:5px;font-size:13px;flex:1 0 auto}}
+.bar{display:flex;gap:4px}.bar>div{flex:1 1 0;padding:8px 10px;border-radius:var(--r);color:#fff}.bar b{display:block;font-size:24px;line-height:1.1}.bar span{font-size:13px;font-weight:600}.b0{background:var(--ink)}.b1{background:var(--info)}.b2{background:var(--ok)}.b3{background:#7A4A00}
+@media(max-width:640px){.bar{display:grid;grid-template-columns:1fr 1fr}}

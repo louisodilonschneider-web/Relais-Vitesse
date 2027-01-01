@@ -1,7 +1,7 @@
 'use strict';
 /* RELAIS VITESSE — noyau : utilitaires, stockage, règles de l'article, calculs.
    Aucune donnée d'élève dans ce dossier : tout vit dans le navigateur de l'appareil. */
-const VERSION = 'V03 · 1er janvier 2027';
+const VERSION = 'V04 · 2 janvier 2027';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -35,7 +35,9 @@ const DB = {
 addEventListener('storage', e => { if (e.key === KEY) { DB.data = LS.get(KEY) || {}; DB.subs.forEach(f => f()); } });
 
 /* ---------- Réglages ---------- */
-const DEF = { pin: '2706', wMot: 10, wMeth: 5, wSoc: 5 };
+/* Barème fixé par Louis le 1er janvier 2027 : 8 / 4 / 4 / 4. Les anciens réglages wMot, wMeth et wSoc (10/5/5) ne sont plus lus. */
+const DEF = { pin: '2706', pMot: 8, pMeth: 4, pSoc: 4, pInv: 4 };
+const PW = [['pMot', 'Performance'], ['pMeth', 'Méthode'], ['pSoc', 'Rôles'], ['pInv', 'Investissement']];
 const settings = () => Object.assign({}, DEF, DB.get('settings'));
 
 /* ---------- Règles de l'article (version du 29 octobre 2026) ---------- */
@@ -109,7 +111,7 @@ const epOf = (cid, lid, key, stage) => stage === 0 ? 1 : CL(cid).ep?.[key] || CL
    La conversion en points (1 à 10) est une proposition, pas un barème de l'article. */
 const gapIdx = e => e <= -2 ? 0 : e === -1 ? 1 : e === 0 ? 2 : 3;
 const cellLv = s => s === 0 ? 1 : s <= 2 ? 2 : s <= 4 ? 3 : 4;
-const cellPts = s => 1 + 1.5 * s;
+const cellPts = s => [1, 2, 3, 4.5, 5.5, 7, 8][s] * 1.25; // sur 10 ; points ronds quand la performance compte 8
 function moteur(cid, sid, lid, all = passesOf(cid), states = {}) {
   let bestS = null, tried = false;
   for (const p of all) {
@@ -125,6 +127,7 @@ function moteur(cid, sid, lid, all = passesOf(cid), states = {}) {
 }
 const METH = [['look', 'Regard devant après le départ'], ['mark', 'Départ à la marque humaine'], ['once', 'Transmission en un geste']];
 const SOC = [['juge', 'Juge de zone exact'], ['chrono', 'Chronométrage et relevé du plot']];
+const INV = [['warm', 'Échauffement'], ['auto', 'Autonomie'], ['reps', 'Répétitions'], ['succ', 'Succession des passages']];
 /** Dernière observation de l'enseignant jusqu'à cette leçon */
 function obsTeacher(cid, sid, lid, crit, grp) {
   const ls = lessonsOf(cid), i = ls.findIndex(l => l.id === lid);
@@ -138,11 +141,11 @@ function obsJudges(cid, sid, lid, all) {
 function noteOf(cid, sid, lid, all = passesOf(cid), states = {}) {
   const w = settings(), mot = moteur(cid, sid, lid, all, states);
   const tm = obsTeacher(cid, sid, lid, METH, 'meth'), here = tm && tm.from.id === lid;
-  const meth = here ? tm : obsJudges(cid, sid, lid, all) || tm, soc = obsTeacher(cid, sid, lid, SOC, 'soc');
-  if (!mot) return { mot, meth, soc, note: null };
-  const parts = [[mot.pts / 10, w.wMot], [meth?.r, w.wMeth], [soc?.r, w.wSoc]].filter(x => x[0] != null && x[1] > 0);
+  const meth = here ? tm : obsJudges(cid, sid, lid, all) || tm, soc = obsTeacher(cid, sid, lid, SOC, 'soc'), inv = obsTeacher(cid, sid, lid, INV, 'inv');
+  if (!mot) return { mot, meth, soc, inv, note: null };
+  const parts = [[mot.pts / 10, w.pMot], [meth?.r, w.pMeth], [soc?.r, w.pSoc], [inv?.r, w.pInv]].filter(x => x[0] != null && x[1] > 0);
   const tot = sum(parts.map(x => x[1]));
-  return { mot, meth, soc, note: tot ? Math.round(sum(parts.map(x => x[0] * x[1])) / tot * 40) / 2 : null, partial: (!meth && w.wMeth > 0) || (!soc && w.wSoc > 0) };
+  return { mot, meth, soc, inv, note: tot ? Math.round(sum(parts.map(x => x[0] * x[1])) / tot * 40) / 2 : null, partial: (!meth && w.pMeth > 0) || (!soc && w.pSoc > 0) || (!inv && w.pInv > 0) };
 }
 /** Notes leçon par leçon ; la note courante est celle de la leçon d'évaluation si elle existe, sinon la dernière */
 function notesOf(cid, sid, all = passesOf(cid), states = {}) {
@@ -205,7 +208,7 @@ function demoClass() {
       const plan = [[1, 1, i % 4 === 3 ? 0 : 1], [1, i % 3 === 0 ? 1 : 0, 1, 1], [1, i % 2 ? 0 : 1, 1, 1]][li];
       plan.forEach((ok, j) => { const fake = { ...c }; DB.data.classes = DB.data.classes || {}; DB.data.classes[cid] = fake; const st = pairState(cid, pk(d, r)).stage; const ci = A[d] + B[r]; c.pass['x' + k++] = { lid, d, r, stage: st, ep: st ? (num === 3 ? 3 : 2) : 1, ok: !!ok, why: ok ? null : ['tard', 'tot', 'arret'][(i + j) % 3], n: ci - 2 + li + (ok ? (i + j) % 2 : -1), cible: ci, dur: 10, look: j % 3 ? 1 : 0, once: ok, at: t += 6e4 }; });
     }
-    if (num > 1) ids.forEach((s, i) => { if (!c.att[lid]?.[s]) (c.obs[lid] = c.obs[lid] || {})[s] = { soc: { juge: 1 + (i + num) % 2, chrono: i % 3 ? 2 : 1 } }; });
+    if (num > 1) ids.forEach((s, i) => { if (!c.att[lid]?.[s]) (c.obs[lid] = c.obs[lid] || {})[s] = { soc: { juge: 1 + (i + num) % 2, chrono: i % 3 ? 2 : 1 }, inv: { warm: 2, auto: i % 4 ? 2 : 1, reps: num === 3 || i % 2 ? 2 : 1, succ: (i + num) % 3 ? 1 : 2 } }; });
   });
   DB.data.classes[cid] = c; DB.changed(); return cid;
 }

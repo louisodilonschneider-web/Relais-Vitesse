@@ -50,7 +50,7 @@ const LIENS = [
   ['La marque humaine', 'Le receveur part quand son partenaire « grossit » assez. Pas de plot de départ au sol.', 'Quand un passage est manqué, le site demande ce qui s\'est passé et conseille de partir plus tôt ou plus tard.'],
   ['Les juges', 'Groupes de 4 : deux courent, un chronomètre, un filme et juge.', 'Le kiosque dit qui fait quoi, et fait tourner les binômes après chaque passage.'],
   ['La vidéo', 'Les élèves se revoient pour comprendre et corriger leur échange.', 'Ils filment dans le site, regardent au ralenti, puis suppriment ou valident.'],
-  ['Les critères tressés', 'Performance, méthode et rôles comptent ensemble.', 'La note avance de leçon en leçon dans Évaluation.']];
+  ['Les critères tressés', 'Performance, méthode et rôles comptent ensemble. Votre barème y ajoute l\'investissement.', 'La note avance de leçon en leçon dans Évaluation.']];
 const RECIT = ['Au moment de débuter l\'échange, je me dis…, je pense à…', 'Au cours de la transmission, je cherche à…', 'Au cours de la transmission, je suis attentif à…, je ressens…', 'À la fin du passage, je me dis…'];
 /** Illustration 4 de l'article : quelles expériences dans quels espaces */
 const tissSVG = (() => {
