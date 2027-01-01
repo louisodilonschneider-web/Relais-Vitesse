@@ -1,0 +1,13 @@
+/* Hors ligne : réseau d'abord, copie locale si le stade n'a pas de réseau. */
+const C = 'relaisV-01', F = ['./', 'index.html', 'style.css', 'core.js', 'sync.js', 'media.js', 'contenu.js', 'ui.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'fonts/inter.woff2'];
+self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F)).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('relaisV-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || e.request.headers.has('range')) return;
+  e.respondWith((async () => {
+    const c = await caches.open(C), hit = await c.match(e.request, { ignoreSearch: true });
+    const net = fetch(e.request).then(r => { if (r.status === 200) c.put(e.request, r.clone()); return r; });
+    if (!hit) return net; net.catch(() => { });
+    return Promise.race([net, new Promise(r => setTimeout(r, 2500, hit))]).catch(() => hit);
+  })());
+});

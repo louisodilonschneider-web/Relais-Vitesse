@@ -1,0 +1,211 @@
+'use strict';
+/* RELAIS VITESSE — noyau : utilitaires, stockage, règles de l'article, calculs.
+   Aucune donnée d'élève dans ce dossier : tout vit dans le navigateur de l'appareil. */
+const VERSION = 'V01 · 1er janvier 2027';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const clone = v => v == null ? v : JSON.parse(JSON.stringify(v));
+const sum = a => a.reduce((x, y) => x + y, 0), avg = a => a.length ? sum(a) / a.length : null;
+const fr = (x, d = 1) => x == null || !isFinite(x) ? '–' : Number(x).toLocaleString('fr-FR', { maximumFractionDigits: d });
+const sg = x => x == null ? '–' : (x > 0 ? '+' : x < 0 ? '−' : '') + fr(Math.abs(x), 0);
+const pl = (n, s, p = s + 's') => `${fr(n, 0)} ${Math.abs(n) > 1 ? p : s}`;
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const dateFr = iso => iso ? new Date(iso + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } } };
+
+/* ---------- Stockage : un arbre JSON, une clé par saisie (rien ne s'écrase entre appareils) ---------- */
+const KEY = 'relaisV.v1';
+const Remote = { push() { } };
+function writeTree(root, path, val) {
+  const ks = path.split('/'); let o = root; const st = [];
+  for (let i = 0; i < ks.length - 1; i++) { if (o[ks[i]] == null || typeof o[ks[i]] !== 'object') { if (val == null) return; o[ks[i]] = {}; } st.push([o, ks[i]]); o = o[ks[i]]; }
+  const l = ks[ks.length - 1];
+  if (val == null) { delete o[l]; for (let i = st.length - 1; i >= 0; i--) { const [p, k] = st[i]; if (!Object.keys(p[k]).length) delete p[k]; else break; } } else o[l] = clone(val);
+}
+const DB = {
+  data: LS.get(KEY) || {}, subs: new Set(), failed: false,
+  persist() { if (LS.set(KEY, this.data)) this.failed = false; else if (!this.failed) { this.failed = true; toast('Sauvegarde impossible sur cet appareil (navigation privée ou mémoire pleine). Exportez vos données dans Réglages.', { cls: 'bad', ms: 8000 }); } },
+  get(p) { return p.split('/').reduce((o, k) => o == null ? undefined : o[k], this.data); },
+  set(p, v) { this.update('', { [p]: v }); },
+  update(base, obj) { const full = {}; for (const [k, v] of Object.entries(obj)) { const p = base ? base + '/' + k : k; writeTree(this.data, p, v); full[p] = v ?? null; } Remote.push(full); this.changed(); },
+  push(p, v) { const id = uid(); this.set(p + '/' + id, v); return id; },
+  changed() { this.persist(); this.subs.forEach(f => f()); },
+};
+addEventListener('storage', e => { if (e.key === KEY) { DB.data = LS.get(KEY) || {}; DB.subs.forEach(f => f()); } });
+
+/* ---------- Réglages ---------- */
+const DEF = { pin: '2706', wMot: 10, wMeth: 5, wSoc: 5 };
+const settings = () => Object.assign({}, DEF, DB.get('settings'));
+
+/* ---------- Règles de l'article (version du 29 octobre 2026) ---------- */
+const CT = [
+  { n: 'Zone libre', m: null, ap: '' },
+  { n: 'ROUGE', m: 10, ap: '6-7 appuis' }, { n: 'JAUNE', m: 8, ap: '5-6 appuis' }, { n: 'VERT', m: 6, ap: '4-5 appuis' }, { n: 'BLEU', m: 4, ap: '3-4 appuis' },
+];
+const WHY = {
+  tot: ['Échange après les lattes', 'Le receveur est parti trop tôt. Attends que ton partenaire « grossisse » un peu plus avant de partir.'],
+  tard: ['Échange avant les lattes, bouchon', 'Le receveur est parti trop tard. Pars à fond un peu plus tôt.'],
+  chute: ['Témoin tombé', 'Un seul geste franc : main ouverte, pouce écarté, bras tendu au « Hop ! ».'],
+  choc: ['Choc entre les deux', 'Le receveur part plus tôt et à fond. Chacun garde son côté du couloir.'],
+  arret: ['Quelqu\'un a ralenti ou s\'est arrêté', 'Le donneur ne ralentit pas. Le receveur part à fond et ne se retourne plus.'],
+};
+const LV = ['', 'Maîtrise insuffisante', 'Maîtrise fragile', 'Maîtrise satisfaisante', 'Très bonne maîtrise'];
+const spacing = dur => dur / 3.6;                 // 10 s → 2,78 m ; 12 s → 3,33 m : 1 plot = 1 km/h de moyenne sur le relais
+const NIV = ['6e', '5e', '4e', '3e'];
+const COLS = [['Rouge', '#C8281E'], ['Bleu', '#1D5FBF'], ['Jaune', '#F2C230'], ['Vert', '#2E8B3A'], ['Orange', '#EE7B19'], ['Violet', '#7B3FA0'], ['Rose', '#E85FA4'], ['Turquoise', '#1AA6A6'], ['Blanc', '#FFFFFF'], ['Noir', '#1A1712']];
+const hex = c => (COLS.find(x => x[0] === c) || COLS[0])[1];
+const inkOn = c => ['Jaune', 'Blanc', 'Orange', 'Rose', 'Turquoise'].includes(c) ? '#1A1712' : '#fff';
+
+/* ---------- Lectures ---------- */
+const CL = cid => DB.get('classes/' + cid) || {};
+const P = (cid, r) => `classes/${cid}${r ? '/' + r : ''}`;
+const ents = o => Object.entries(o || {}).map(([id, v]) => ({ ...v, id }));
+const classesList = () => ents(DB.get('classes')).filter(c => c.info).map(c => ({ id: c.id, ...c.info })).sort((a, b) => NIV.indexOf(a.level) - NIV.indexOf(b.level) || a.name.localeCompare(b.name, 'fr', { numeric: true }));
+const studentsOf = cid => ents(CL(cid).students).sort((a, b) => (a.first || '').localeCompare(b.first || '', 'fr', { sensitivity: 'base' }) || (a.last || '').localeCompare(b.last || ''));
+const ini = x => (String(x || '').match(/[A-Za-zÀ-ÿ]/) || [''])[0].toUpperCase();
+const sname = s => s ? `${s.first || ''}${s.last ? ' ' + ini(s.last) + '.' : ''}`.trim() : 'Élève retiré';
+const nm = (cid, sid) => esc(sname(CL(cid).students?.[sid]));
+const lessonsOf = cid => ents(CL(cid).lessons).sort((a, b) => a.num - b.num || (a.createdAt || 0) - (b.createdAt || 0));
+const att = (cid, lid, sid) => CL(cid).att?.[lid]?.[sid] || 'P';
+const presents = (cid, lid) => studentsOf(cid).filter(s => att(cid, lid, s.id) === 'P');
+const durOf = cid => CL(cid).info?.dur || 10;
+const memb = p => Object.entries(p || {}).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+/** Groupes d'une leçon : binômes (ou trio) ordonnés + juges */
+function groupsOf(cid, lid) {
+  return ents(CL(cid).groups?.[lid]).sort((a, b) => (a.order || 0) - (b.order || 0)).map(g => ({ ...g, judges: Object.keys(g.judges || {}), pairs: ents(g.pairs).map(p => ({ id: p.id, o: p.o || 0, m: memb(p.m) })).filter(p => p.m.length).sort((a, b) => a.o - b.o) }));
+}
+const gMembers = g => [...g.pairs.flatMap(p => p.m), ...g.judges];
+
+/* ---------- Performances individuelles ---------- */
+const perfsOf = (cid, sid) => ents(CL(cid).perfs).filter(p => p.sid === sid).sort((a, b) => a.at - b.at);
+function best(cid, sid, type) { const h = durOf(cid) / 2; const v = perfsOf(cid, sid).filter(p => p.type === type && p.half === h).map(p => p.n); return v.length ? Math.max(...v) : null; }
+/** CIBLE du binôme, en plots : donneur départ arrêté + receveur départ lancé */
+function cible(cid, d, r) { const a = best(cid, d, 'arrete'), b = best(cid, r, 'lance'); return a == null || b == null ? null : a + b; }
+
+/* ---------- Passages et contrats ---------- */
+const pk = (a, b) => [a, b].sort().join('_');
+const passesOf = cid => ents(CL(cid).pass).sort((a, b) => a.at - b.at);
+const pCible = (cid, p) => p.cible ?? (p.dur === durOf(cid) ? cible(cid, p.d, p.r) : null);
+/** État d'un binôme : 2 réussites d'affilée → contrat suivant ; 1 échec → contrat précédent (jamais sous ROUGE une fois entré dans les contrats) */
+function pairState(cid, key, all) {
+  const ev = [...(all || passesOf(cid)).filter(p => pk(p.d, p.r) === key), ...ents(CL(cid).force?.[key]).map(f => ({ ...f, force: true }))].sort((a, b) => a.at - b.at);
+  let stage = 0, streak = 0, val = 0; const after = {}, list = [];
+  for (const e of ev) {
+    if (e.force) { stage = e.stage; streak = 0; continue; }
+    if (e.stage !== stage) { stage = e.stage; streak = 0; }
+    if (e.ok) { streak++; if (streak >= 2) { val = Math.max(val, stage); if (stage < 4) { stage++; streak = 0; } } }
+    else { streak = 0; stage = stage > 1 ? stage - 1 : stage; }
+    after[e.id] = val; list.push(e);
+  }
+  return { stage, streak: Math.min(streak, 2), val, after, list };
+}
+/** Espace perturbateur du binôme : 1 zone libre, 2 rétrécie, 3 signalée, 4 régulée */
+const epOf = (cid, lid, key, stage) => stage === 0 ? 1 : CL(cid).ep?.[key] || CL(cid).lessons?.[lid]?.ep || 2;
+
+/* ---------- Évaluation : tableau 4 de l'article ----------
+   contrat (ROUGE 0 … BLEU 3) + écart à la cible (−2 ou moins 0, −1 1, cible 2, +1 ou plus 3) = 0 à 6.
+   Cette somme redonne exactement les couleurs du tableau : 0 rouge, 1-2 jaune, 3-4 vert, 5-6 vert foncé.
+   La conversion en points (1 à 10) est une proposition, pas un barème de l'article. */
+const gapIdx = e => e <= -2 ? 0 : e === -1 ? 1 : e === 0 ? 2 : 3;
+const cellLv = s => s === 0 ? 1 : s <= 2 ? 2 : s <= 4 ? 3 : 4;
+const cellPts = s => 1 + 1.5 * s;
+function moteur(cid, sid, lid, all = passesOf(cid), states = {}) {
+  let bestS = null, tried = false;
+  for (const p of all) {
+    if (p.lid !== lid || p.stage < 1 || (p.d !== sid && p.r !== sid)) continue;
+    const c = pCible(cid, p); if (p.n == null || c == null) continue;
+    tried = true; if (!p.ok) continue;
+    const k = pk(p.d, p.r), st = states[k] = states[k] || pairState(cid, k, all);
+    const ci = Math.max(1, Math.min(p.stage, st.after[p.id] || 0)) - 1, e = p.n - c, s = ci + gapIdx(e);
+    if (!bestS || s > bestS.s) bestS = { s, ci, e, p };
+  }
+  if (!bestS && tried) bestS = { s: 0, ci: 0, e: null, p: null };
+  return bestS && { ...bestS, pts: cellPts(bestS.s), lv: cellLv(bestS.s) };
+}
+const METH = [['look', 'Regard devant après le départ'], ['mark', 'Départ à la marque humaine'], ['once', 'Transmission en un geste']];
+const SOC = [['juge', 'Juge de zone exact'], ['chrono', 'Chronométrage et relevé du plot']];
+/** Dernière observation de l'enseignant jusqu'à cette leçon */
+function obsTeacher(cid, sid, lid, crit, grp) {
+  const ls = lessonsOf(cid), i = ls.findIndex(l => l.id === lid);
+  for (let j = i; j >= 0; j--) { const o = CL(cid).obs?.[ls[j].id]?.[sid]?.[grp]; if (o) { const v = crit.map(c => o[c[0]]).filter(x => x != null); if (v.length) return { r: sum(v) / (2 * v.length), from: ls[j], n: v.length }; } }
+  return null;
+}
+function obsJudges(cid, sid, lid, all) {
+  const v = []; for (const p of all) { if (p.lid !== lid) continue; if (p.r === sid && p.look != null) v.push(p.look); if ((p.r === sid || p.d === sid) && p.once != null) v.push(p.once); }
+  return v.length ? { r: sum(v) / v.length, judges: true, n: v.length } : null;
+}
+function noteOf(cid, sid, lid, all = passesOf(cid), states = {}) {
+  const w = settings(), mot = moteur(cid, sid, lid, all, states);
+  const tm = obsTeacher(cid, sid, lid, METH, 'meth'), here = tm && tm.from.id === lid;
+  const meth = here ? tm : obsJudges(cid, sid, lid, all) || tm, soc = obsTeacher(cid, sid, lid, SOC, 'soc');
+  if (!mot) return { mot, meth, soc, note: null };
+  const parts = [[mot.pts / 10, w.wMot], [meth?.r, w.wMeth], [soc?.r, w.wSoc]].filter(x => x[0] != null && x[1] > 0);
+  const tot = sum(parts.map(x => x[1]));
+  return { mot, meth, soc, note: tot ? Math.round(sum(parts.map(x => x[0] * x[1])) / tot * 40) / 2 : null, partial: (!meth && w.wMeth > 0) || (!soc && w.wSoc > 0) };
+}
+/** Notes leçon par leçon ; la note courante est celle de la leçon d'évaluation si elle existe, sinon la dernière */
+function notesOf(cid, sid, all = passesOf(cid), states = {}) {
+  const L = lessonsOf(cid).filter(l => att(cid, l.id, sid) === 'P').map(l => ({ l, ...noteOf(cid, sid, l.id, all, states) })).filter(x => x.note != null);
+  const ev = L.filter(x => x.l.eval); return { list: L, cur: ev[ev.length - 1] || L[L.length - 1] || null };
+}
+
+/* ---------- Composition des binômes et groupes ---------- */
+function force(cid, sid) { const a = best(cid, sid, 'arrete'), b = best(cid, sid, 'lance'); return a == null && b == null ? null : avg([a, b == null ? null : b - 3].filter(x => x != null)); }
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; };
+function makePairs(cid, sids, mode) {
+  let a = shuffle(sids);
+  if (mode !== 'hasard') { const f = Object.fromEntries(a.map(s => [s, force(cid, s)])); const m = avg(Object.values(f).filter(x => x != null)) || 0; a.sort((x, y) => (f[y] ?? m) - (f[x] ?? m)); }
+  const out = []; let odd = null; if (a.length % 2 && a.length > 1) odd = a.splice(Math.floor(a.length / 2), 1)[0];
+  if (mode === 'equilibre') while (a.length) out.push(a.length > 1 ? [a.shift(), a.pop()] : [a.shift()]); else while (a.length) out.push(a.splice(0, 2));
+  if (odd) out[mode === 'hasard' ? out.length - 1 : Math.floor(out.length / 2)].push(odd);
+  return out;
+}
+function makeGroups(pairs, judges) {
+  const n = Math.max(1, Math.floor(pairs.length / 2)), G = {}, ids = [];
+  for (let i = 0; i < n; i++) { const id = 'g' + uid() + i, [c] = COLS[i % COLS.length]; ids.push(id); G[id] = { name: 'Groupe ' + (i + 1), color: c, order: i, pairs: {} }; }
+  pairs.forEach((m, i) => { const g = G[ids[Math.min(n - 1, Math.floor(i / 2))]]; g.pairs['p' + uid() + i] = { o: Object.keys(g.pairs).length, m: Object.fromEntries(m.map((s, j) => [s, j + 1])) }; });
+  judges.forEach((s, i) => { const g = G[ids[i % n]]; (g.judges = g.judges || {})[s] = 1; });
+  return G;
+}
+/** Retire les absents d'une composition reprise et replace les élèves restés seuls */
+function repairGroups(cid, lid, G) {
+  G = clone(G) || {}; const ok = new Set(presents(cid, lid).map(s => s.id)), ina = new Set(studentsOf(cid).filter(s => att(cid, lid, s.id) === 'I').map(s => s.id)); const seen = new Set(), solo = [];
+  for (const [gid, g] of Object.entries(G)) {
+    for (const s of Object.keys(g.judges || {})) { if (ina.has(s)) seen.add(s); else { delete g.judges[s]; } }
+    for (const [pid, p] of Object.entries(g.pairs || {})) { for (const s of Object.keys(p.m || {})) if (ok.has(s) && !seen.has(s)) seen.add(s); else delete p.m[s]; const m = Object.keys(p.m || {}); if (m.length < 2) { m.forEach(s => solo.push({ s, gid })); m.forEach(s => seen.delete(s)); delete g.pairs[pid]; } }
+  }
+  ok.forEach(s => { if (!seen.has(s) && !solo.some(x => x.s === s)) solo.push({ s, gid: null }); });
+  const addPair = (gid, m) => { const g = G[gid]; g.pairs = g.pairs || {}; g.pairs['p' + uid()] = { o: 1 + Math.max(-1, ...Object.values(g.pairs).map(p => p.o || 0)), m: Object.fromEntries(m.map((s, j) => [s, j + 1])) }; };
+  const room = () => Object.entries(G).sort((a, b) => Object.keys(a[1].pairs || {}).length - Object.keys(b[1].pairs || {}).length || a[1].order - b[1].order)[0]?.[0];
+  while (solo.length > 1) { const a = solo.shift(); let j = solo.findIndex(x => x.gid && x.gid === a.gid); if (j < 0) j = 0; const b = solo.splice(j, 1)[0]; addPair((Object.keys(G[a.gid]?.pairs || {}).length < 2 && a.gid) || (Object.keys(G[b.gid]?.pairs || {}).length < 2 && b.gid) || room(), [a.s, b.s]); }
+  if (solo.length) { const all = Object.entries(G).flatMap(([gid, g]) => Object.entries(g.pairs || {}).map(([pid, p]) => [gid, pid, p])).filter(x => Object.keys(x[2].m).length === 2); const t = all.find(x => x[0] === solo[0].gid) || all[all.length - 1]; if (t) t[2].m[solo[0].s] = 3; }
+  ina.forEach(s => { if (!seen.has(s)) { const g = Object.values(G).sort((a, b) => Object.keys(a.judges || {}).length - Object.keys(b.judges || {}).length)[0]; if (g) (g.judges = g.judges || {})[s] = 1; } });
+  for (const [gid, g] of Object.entries(G)) if (!Object.keys(g.pairs || {}).length && !Object.keys(g.judges || {}).length) delete G[gid];
+  return G;
+}
+
+/* ---------- Classe d'exemple (prénoms fictifs) ---------- */
+function demoClass() {
+  const cid = 'demo' + uid(), now = Date.now(), D = 864e5;
+  const names = ['Adam B', 'Aïcha T', 'Camille R', 'Diego M', 'Elsa P', 'Fatou S', 'Gabin L', 'Inès K', 'Jules D', 'Kenza A', 'Léo V', 'Maëlys C', 'Noé F', 'Rayan H', 'Salomé G', 'Tom N'];
+  const c = { info: { name: '5e Exemple', level: '5e', dur: 10, createdAt: now, demo: true }, students: {}, lessons: {}, att: {}, groups: {}, perfs: {}, pass: {}, obs: {} };
+  const ids = names.map((n, i) => { const id = 's' + i; const [f, l] = n.split(' '); c.students[id] = { first: f, last: l }; return id; });
+  const g0 = makeGroups([...Array(8)].map((_, i) => [ids[2 * i], ids[2 * i + 1]]), []);
+  let t = now - 15 * D, k = 0; const A = {}, B = {};
+  ids.forEach((s, i) => { A[s] = 7 + (i * 5) % 3; B[s] = 10 + (i * 7) % 4; });
+  const day = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  [1, 2, 3].forEach((num, li) => {
+    const lid = 'l' + num, at = now - (14 - 7 * li) * D - 36e5; t = at;
+    c.lessons[lid] = { num, date: day(at), createdAt: at, ep: num === 3 ? 3 : 2 }; c.groups[lid] = clone(g0);
+    if (num === 1) ids.forEach(s => { c.perfs['f' + k++] = { lid, sid: s, type: 'arrete', n: A[s], half: 5, at: t += 1e3 }; c.perfs['f' + k++] = { lid, sid: s, type: 'lance', n: B[s], half: 5, at: t += 1e3 }; });
+    if (num === 2) c.att[lid] = { s5: 'A', s10: 'I' };
+    for (let i = 0; i < 8; i++) {
+      const d = ids[2 * i], r = ids[2 * i + 1]; if (num === 2 && (i === 2 || i === 5)) continue;
+      const plan = [[1, 1, i % 4 === 3 ? 0 : 1], [1, i % 3 === 0 ? 1 : 0, 1, 1], [1, i % 2 ? 0 : 1, 1, 1]][li];
+      plan.forEach((ok, j) => { const fake = { ...c }; DB.data.classes = DB.data.classes || {}; DB.data.classes[cid] = fake; const st = pairState(cid, pk(d, r)).stage; const ci = A[d] + B[r]; c.pass['x' + k++] = { lid, d, r, stage: st, ep: st ? (num === 3 ? 3 : 2) : 1, ok: !!ok, why: ok ? null : ['tard', 'tot', 'arret'][(i + j) % 3], n: ci - 2 + li + (ok ? (i + j) % 2 : -1), cible: ci, dur: 10, look: j % 3 ? 1 : 0, once: ok, at: t += 6e4 }; });
+    }
+    if (num > 1) ids.forEach((s, i) => { if (!c.att[lid]?.[s]) (c.obs[lid] = c.obs[lid] || {})[s] = { soc: { juge: 1 + (i + num) % 2, chrono: i % 3 ? 2 : 1 } }; });
+  });
+  DB.data.classes[cid] = c; DB.changed(); return cid;
+}

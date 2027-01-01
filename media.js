@@ -1,0 +1,110 @@
+'use strict';
+/* CHRONO, SIFFLET, CAMÉRA, VIDÉOS (gardées sur l'appareil dans IndexedDB) */
+let actx = null, wake = null;
+function audioOn() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) { } }
+function beep(f = 700, d = .14) { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.value = .25; o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + d); }
+function whistle(d = .55) { // sifflet à roulette : porteuse 2,6 kHz modulée
+  if (!actx) return; const t = actx.currentTime, g = actx.createGain(), l = actx.createOscillator(), lg = actx.createGain(); l.frequency.value = 38; lg.gain.value = 170; l.connect(lg);
+  for (const f of [2550, 2750]) { const o = actx.createOscillator(); o.type = 'triangle'; o.frequency.value = f; lg.connect(o.frequency); o.connect(g); o.start(t); o.stop(t + d); }
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.6, t + .02); g.gain.setValueAtTime(.6, t + d - .06); g.gain.linearRampToValueAtTime(0, t + d); g.connect(actx.destination); l.start(t); l.stop(t + d);
+}
+const awake = async on => { try { if (on) wake = await navigator.wakeLock?.request('screen'); else { wake?.release(); wake = null; } } catch (e) { } };
+/** Compte à rebours vocalisé par 2 bips, sifflet au départ, sifflet à la fin */
+function runClock(sec, { pre = true, onTick, onGo, onEnd }) {
+  let raf = 0, to = [], t0 = 0, dead = false; audioOn();
+  const go = () => { if (dead) return; whistle(.35); t0 = performance.now(); onGo?.(); const f = () => { if (dead) return; const e = (performance.now() - t0) / 1000; if (e >= sec) { onTick(sec, true); return; } onTick(e, false); raf = requestAnimationFrame(f); }; f(); to.push(setTimeout(() => { if (!dead) { whistle(.9); onTick(sec, true); onEnd?.(); } }, sec * 1000)); };
+  if (pre) { onTick(null, false, 'À vos marques'); beep(600); to.push(setTimeout(() => { onTick(null, false, 'Prêts'); beep(600); }, 1100), setTimeout(go, 2200 + Math.random() * 500)); } else go();
+  return () => { dead = true; cancelAnimationFrame(raf); to.forEach(clearTimeout); };
+}
+function full(title, html) {
+  const m = document.createElement('div'); m.className = 'full'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', title);
+  m.innerHTML = `<div class="hd"><b>${title}</b><button class="btn" data-x>Fermer</button></div>${html}`; document.body.append(m); return m;
+}
+function openChrono({ sec, title, pre = true, hint, done }) {
+  const m = full(title, `<div class="clk"><div class="t" id="ck-t">${fr(sec)}</div><div class="m" id="ck-m">${hint}</div></div><div class="row nw"><button class="btn big grow go" id="ck-go">${pre ? 'Donner le départ' : 'Il passe la ligne'}</button></div>`);
+  let stop = null; const T = $('#ck-t', m), M = $('#ck-m', m), B = $('#ck-go', m); audioOn(); awake(true);
+  const close = () => { stop?.(); awake(false); m.remove(); };
+  $('[data-x]', m).onclick = close;
+  const idle = () => { stop?.(); stop = null; T.textContent = fr(sec); M.textContent = hint; B.textContent = pre ? 'Donner le départ' : 'Il passe la ligne'; B.className = 'btn big grow go'; B.onclick = start; };
+  const start = () => { B.textContent = 'Annuler ce départ'; B.className = 'btn big grow'; B.onclick = idle;
+    stop = runClock(sec, { pre, onTick: (e, end, msg) => { if (msg) { T.textContent = '…'; M.textContent = msg; return; } T.textContent = (sec - e).toFixed(1).replace('.', ','); M.textContent = end ? 'Stop ! Quel est le dernier plot atteint ?' : 'Courez !'; }, onEnd: () => { B.textContent = 'Noter le plot'; B.className = 'btn big grow pri'; B.onclick = () => { close(); done?.(); }; if (!$('#ck-re', m)) B.insertAdjacentHTML('afterend', '<button class="btn big" id="ck-re">Refaire</button>'); $('#ck-re', m).onclick = () => { $('#ck-re', m).remove(); idle(); }; } }); };
+  B.onclick = start; B.focus();
+}
+
+/* ---------- Vidéos ---------- */
+const VID = {
+  db: null,
+  open() { return this.db || (this.db = new Promise((ok, no) => { const r = indexedDB.open('relaisV', 1); r.onupgradeneeded = () => r.result.createObjectStore('v', { keyPath: 'id' }).createIndex('cid', 'cid'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); })); },
+  async tx(mode, f) { const db = await this.open(); return new Promise((ok, no) => { const t = db.transaction('v', mode), q = f(t.objectStore('v')); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error || new Error('Mémoire pleine')); }); },
+  put(v) { navigator.storage?.persist?.().catch(() => { }); return this.tx('readwrite', s => s.put(v)); },
+  get(id) { return this.tx('readonly', s => s.get(id)); }, del(id) { return this.tx('readwrite', s => s.delete(id)); },
+  async of(cid, f = () => true) { try { const a = await this.tx('readonly', s => s.index('cid').getAll(cid)); return a.filter(f).sort((x, y) => y.at - x.at); } catch (e) { return []; } },
+  async all() { try { return await this.tx('readonly', s => s.getAll()); } catch (e) { return []; } },
+  async delClass(cid) { for (const v of await this.of(cid)) await this.del(v.id); },
+};
+/** Lecteur : ralenti, image par image, curseur */
+function player(m, blob, controls) {
+  const url = URL.createObjectURL(blob);
+  const v = document.createElement('video'); v.src = url; v.playsInline = true; v.muted = false; v.preload = 'auto';
+  const bar = document.createElement('div'); bar.className = 'stack';
+  bar.innerHTML = `<input type="range" min="0" max="1000" value="0" aria-label="Position dans la vidéo"><div class="row"><button class="btn" data-p>Lecture</button><button class="btn" data-f="-1" aria-label="Image précédente">‹ image</button><button class="btn" data-f="1" aria-label="Image suivante">image ›</button><span class="grow"></span>${[[.25, '¼'], [.5, '½'], [1, '1×']].map(([r, l]) => `<button class="btn ${r === .5 ? 'on' : ''}" data-r="${r}" aria-label="Vitesse ${l}">${l}</button>`).join('')}</div>${controls}`;
+  m.append(v, bar); const R = $('input', bar), PB = $('[data-p]', bar); let dur = 0, fix = true;
+  v.onloadedmetadata = () => { if (!isFinite(v.duration)) v.currentTime = 1e7; else { dur = v.duration; fix = false; v.playbackRate = .5; } };
+  v.ondurationchange = v.ontimeupdate = () => { if (fix && isFinite(v.duration) && v.duration > 0) { fix = false; dur = v.duration; v.currentTime = 0; v.playbackRate = .5; } if (dur && !fix) R.value = v.currentTime / dur * 1000; };
+  v.onplay = v.onpause = () => { PB.textContent = v.paused ? 'Lecture' : 'Pause'; };
+  PB.onclick = v.onclick = () => { if (v.paused) { if (v.ended || v.currentTime >= dur - .05) v.currentTime = 0; v.play().catch(() => { }); } else v.pause(); };
+  R.oninput = () => { v.pause(); v.currentTime = R.value / 1000 * dur; };
+  $$('[data-f]', bar).forEach(b => b.onclick = () => { v.pause(); v.currentTime = Math.max(0, Math.min(dur, v.currentTime + b.dataset.f / 30)); });
+  $$('[data-r]', bar).forEach(b => b.onclick = () => { v.playbackRate = +b.dataset.r; $$('[data-r]', bar).forEach(x => x.classList.toggle('on', x === b)); });
+  return { bar, free() { v.pause(); URL.revokeObjectURL(url); v.remove(); bar.remove(); } };
+}
+/** Filmer, revoir, puis supprimer ou valider. meta = { cid, lid, gid, d, r } */
+function openCamera({ title, sec, meta, saved }) {
+  const m = full(title, ''); let st = null, rec = null, stop = null, face = 'environment', pl = null, lim = 0, chrono = false, gone = false;
+  const kill = () => { stop?.(); stop = null; clearTimeout(lim); if (rec?.state === 'recording') { rec.onstop = null; rec.stop(); } st?.getTracks().forEach(t => t.stop()); st = null; };
+  const close = () => { gone = true; kill(); pl?.free(); awake(false); m.remove(); }; $('[data-x]', m).onclick = close; awake(true); audioOn();
+  const clear = () => { pl?.free(); pl = null; $$(':scope>:not(.hd)', m).forEach(x => x.remove()); };
+  const fallback = msg => { clear(); m.insertAdjacentHTML('beforeend', `<div class="clk"><p class="m">${msg}</p><p>Vous pouvez filmer avec l'appareil photo de la tablette ou choisir une vidéo.</p><label class="btn big pri">Filmer ou choisir<input type="file" accept="video/*" capture="environment" hidden></label></div>`); $('input', m).onchange = e => { const f = e.target.files[0]; if (f) review(f); }; };
+  async function live() {
+    clear(); kill(); if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') return fallback('La caméra n\'est pas disponible directement dans cette page.');
+    const video = { facingMode: face, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } };
+    try { try { st = await navigator.mediaDevices.getUserMedia({ video, audio: true }); } catch (e) { st = await navigator.mediaDevices.getUserMedia({ video }); } } catch (e) { if (!gone) fallback('La caméra est refusée ou indisponible sur cet appareil.'); return; }
+    if (gone) { kill(); return; }
+    m.insertAdjacentHTML('beforeend', `<video autoplay muted playsinline></video><div class="q"><span id="cm-s">Tiens la tablette de profil, à hauteur des lattes.</span><button class="btn" id="cm-f">Changer de caméra</button></div><div class="row"><button class="btn ${chrono ? 'on' : ''}" id="cm-c" aria-pressed="${chrono}">Sifflet ${sec} s : ${chrono ? 'oui' : 'non'}</button><button class="btn big grow del" id="cm-r">Filmer</button></div>`);
+    $('video', m).srcObject = st; $('#cm-f', m).onclick = () => { face = face === 'user' ? 'environment' : 'user'; live(); };
+    const C = $('#cm-c', m); C.onclick = () => { chrono = !chrono; C.classList.toggle('on', chrono); C.setAttribute('aria-pressed', chrono); C.textContent = `Sifflet ${sec} s : ${chrono ? 'oui' : 'non'}`; };
+    $('#cm-r', m).onclick = start;
+  }
+  function start() {
+    const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)); const parts = [];
+    try { rec = new MediaRecorder(st, { ...(type && { mimeType: type }), videoBitsPerSecond: 3e6 }); } catch (e) { return fallback('Cet appareil ne sait pas enregistrer dans la page.'); }
+    rec.ondataavailable = e => e.data.size && parts.push(e.data);
+    rec.onstop = () => { const b = new Blob(parts, { type: (rec.mimeType || type || 'video/webm').split(';')[0] }); stop?.(); stop = null; clearTimeout(lim); st?.getTracks().forEach(t => t.stop()); st = null; b.size ? review(b) : fallback('La vidéo est vide. Réessaie.'); };
+    rec.start(500); const S = $('#cm-s', m), B = $('#cm-r', m), t0 = Date.now(); $('#cm-f', m).disabled = $('#cm-c', m).disabled = true; B.textContent = 'Arrêter'; B.onclick = () => rec.state === 'recording' && rec.stop();
+    S.className = 'recd'; S.textContent = 'Ça filme'; lim = setTimeout(() => rec?.state === 'recording' && rec.stop(), 30000);
+    if (chrono) stop = runClock(sec, { pre: true, onTick: (e, end, msg) => { S.textContent = msg || (end ? 'Stop ! Dernier plot ?' : fr(sec - e) + ' s'); } });
+    else { const iv = setInterval(() => { if (rec?.state !== 'recording') return clearInterval(iv); S.textContent = `Ça filme · ${Math.round((Date.now() - t0) / 1000)} s`; }, 500); }
+  }
+  function review(blob) {
+    clear(); pl = player(m, blob, '<div class="row nw"><button class="btn big del grow" data-no>Supprimer</button><button class="btn big go grow" data-yes>Valider</button></div>');
+    $('[data-no]', pl.bar).onclick = () => { toast('Vidéo supprimée.'); live(); };
+    $('[data-yes]', pl.bar).onclick = async ev => { ev.target.disabled = true; const v = { id: 'v' + uid(), ...meta, at: Date.now(), blob }; try { await VID.put(v); close(); toast('Vidéo gardée sur la fiche des deux élèves.', { cls: 'ok' }); saved?.(v.id); } catch (e) { ev.target.disabled = false; toast('La vidéo n\'a pas pu être gardée : mémoire pleine ou navigation privée. Supprimez d\'anciennes vidéos.', { cls: 'bad', ms: 7000 }); } };
+  }
+  live();
+}
+async function openVideo(id, canDel) {
+  const v = await VID.get(id).catch(() => null); if (!v) return toast('Cette vidéo n\'est pas sur cet appareil.');
+  const m = full(`${nm(v.cid, v.d)} → ${nm(v.cid, v.r)}`, ''), pl = player(m, v.blob, canDel ? '<div class="row end"><button class="btn del" data-no>Supprimer cette vidéo</button></div>' : '<p>À quel moment le receveur est-il parti ? Le « Hop ! » est-il dit entre les lattes ? Le receveur regarde-t-il devant ?</p>');
+  const close = () => { pl.free(); m.remove(); }; $('[data-x]', m).onclick = close;
+  const d = $('[data-no]', m); if (d) d.onclick = async () => { if (await ask('Supprimer cette vidéo ?', 'Elle sera effacée de cet appareil.', 'Supprimer', true)) { await VID.del(id); close(); render(); } };
+}
+/** Remplit une zone <div data-vids> après l'affichage */
+let vidUrls = [];
+async function fillVids() {
+  vidUrls.forEach(u => URL.revokeObjectURL(u)); vidUrls = [];
+  for (const el of $$('[data-vids]')) {
+    const { cid, sid, gid, lid, max } = el.dataset; const ids = gid ? gMembers(groupsOf(cid, lid).find(g => g.id === gid) || { pairs: [], judges: [] }) : null;
+    const a = (await VID.of(cid, v => sid ? v.d === sid || v.r === sid : ids.includes(v.d) || ids.includes(v.r))).slice(0, +max || 6); if (!el.isConnected) continue;
+    el.innerHTML = a.length ? a.map(v => `<div class="vid"><button data-a="vid" data-id="${v.id}" aria-label="Revoir ${nm(cid, v.d)} vers ${nm(cid, v.r)}"><video muted playsinline preload="metadata" src="${vidUrls[vidUrls.push(URL.createObjectURL(v.blob)) - 1]}#t=0.1"></video></button><div class="small"><b>${nm(cid, v.d)} → ${nm(cid, v.r)}</b><br>${new Date(v.at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div></div>`).join('') : '<div class="empty" style="grid-column:1/-1">Aucune vidéo validée sur cet appareil.</div>';
+  }
+}
