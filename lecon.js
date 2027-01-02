@@ -136,13 +136,14 @@ function teamsOf(cid, lid) {
   const all = passesOf(cid);
   return teams(cid, lid).map(u => { const T = triesOf(cid, lid, u.m, all), rec = recAv(cid, lid, u.m, all), jour = topPlot(T); return { ...u, T, rec, jour, gain: rec != null && jour != null ? jour - rec : null, sup: T.length >= 3 }; });
 }
-/** Couples pour la course inversée : plot de départ = record, aujourd'hui compris, sinon cible */
+/** Couples pour la course inversée : plot de départ = record, aujourd'hui compris, sinon cible. Sans l'un ni l'autre (lib), celui de sa dernière course inversée, sinon la moyenne de la classe : il se règle avec − et + */
 function rowsOf(cid, lid) {
-  const all = passesOf(cid), dur = durOf(cid);
-  return teams(cid, lid).flatMap(u => duos(u.m).map(([a, b]) => {
+  const all = passesOf(cid), dur = durOf(cid), C = racesOf(cid).reverse(), rb = S.rb || {};
+  const R = teams(cid, lid).flatMap(u => duos(u.m).map(([a, b]) => {
     const k = pk(a, b), E = all.filter(p => p.dur === dur && pk(p.d, p.r) === k), last = E.at(-1), [d, r] = last ? [last.d, last.r] : [a, b], v = E.filter(p => p.ok && p.n != null).map(p => p.n), cb = cible(cid, d, r);
     return { k, d, r, g: u.g, m: u.m, cb, base: v.length ? Math.max(...v) : cb };
-  }));
+  })), B = R.map(x => x.base).filter(x => x != null), moy = B.length ? Math.round(avg(B)) : 18;
+  return R.map(x => { const lib = x.base == null; return { ...x, lib, base: rb[x.k] ?? x.base ?? C.find(r => r.l?.[x.k])?.l[x.k].b ?? moy }; });
 }
 const gainP = u => u.gain != null ? u.gain > 0 ? `<span class="pill ok">Record battu, ${sg(u.gain)}</span>` : u.gain === 0 ? '<span class="pill ok">Record égalé</span>' : `<span class="pill">À ${pl(-u.gain, 'plot')} du record</span>` : u.jour != null ? '<span class="pill ok">Premier record</span>' : '';
 const tryT = p => !p ? '' : p.ok ? p.n != null ? `Plot ${p.n}` : 'Réussi' : 'Manqué';
@@ -159,10 +160,6 @@ function projH(cid, lid, G) {
     <p class="small">${t.l.map(x => `${teamN(cid, x.m)} : ${x.best == null ? 'à courir' : `plot ${x.best}`}, ${x.rec != null ? 'record' : 'cible'} ${x.c}${x.best == null ? '' : ` (${x.best === x.c ? 'égalé' : sg(x.best - x.c)})`}`).join('<br>')}</p>${t.sans ? `<p class="small muted">${pl(t.sans, 'binôme')} sans record ni cible, non compté : il manque une course seul.</p>` : ''}
     <p class="small">${un && N.length ? `${jetons(N[0][1])} ${N[0][1] >= PROJ_N ? 'Bonus gagné' : `Battu dans ${pl(N[0][1], 'leçon')} sur ${PROJ_N}`}` : N.length ? `Leçons battues : ${N.map(([s, n]) => `${nm(cid, s)} ${n}`).join(', ')}` : ''}</p></div>`; }).join('')}</div>
   <p class="small muted">Un binôme sans record prend sa cible. Égaler le projet ne suffit pas, il faut le battre. Le compteur suit chaque élève, même si les groupes changent. Seules comptent les leçons où « Passage évalué » est coché.</p>`;
-}
-function rencH(cid, D) {
-  const L = Object.values(D).sort((a, b) => b.bat - a.bat || a.per - b.per); if (!L.length) return ''; const top = L[0].bat;
-  return `<div class="stack"><h2>Binômes</h2><div class="lrow">${L.map(x => `<div><div class="grow"><b>${duoN(cid, x)}</b><details class="small"><summary>Voir ses rencontres (${Object.keys(x.adv).length})</summary><p>${Object.entries(x.adv).map(([k, [w, l]]) => `${w > l ? 'Bat' : w < l ? 'Battu par' : 'À égalité avec'} ${duoN(cid, D[k])}, ${w} à ${l}`).join('<br>')}</p></details></div><span class="pill ${top && x.bat === top ? 'ok' : ''}">${pl(x.bat, 'binôme battu', 'binômes battus')}${top && x.bat === top ? ', +1 point' : ''}</span></div>`).join('')}</div><p class="small muted">Toutes les courses inversées de la séquence comptent, jusqu'à cette leçon. Entre deux binômes, celui qui a le plus de victoires remporte la rencontre. En cas d'égalité en tête, chacun a le bonus.</p></div>`;
 }
 function statH(cid, lid, U, D) {
   const mo = j => { const v = U.map(u => u.T[j]).filter(p => p?.ok && p.n != null).map(p => p.n); return v.length ? fr(avg(v)) : '–'; }, duo = u => duos(u.m).map(([a, b]) => D[pk(a, b)]).filter(Boolean), T = U.flatMap(u => u.T), g = U.map(u => u.gain).filter(x => x != null);
@@ -208,7 +205,7 @@ A.roNo = () => { S.ro = []; keepS(); render(); };
 A.rcSave = () => {
   const { cid, lid } = ctx(), R = rowsOf(cid, lid).filter(x => (S.rc || []).includes(x.k) && x.base != null), o = (S.ro || []).filter(k => R.some(x => x.k === k)), all = passesOf(cid); if (!o.length) return;
   const l = Object.fromEntries(R.map(x => { const st = pairState(cid, x.k, all), y = { d: x.d, r: x.r, b: x.base, z: st.stage ? Math.max(1, st.val) : 0 }; if (x.cb != null) y.c = x.cb; if (o.includes(x.k)) y.p = o.indexOf(x.k) + 1; y.g = x.g.id; return [x.k, y]; })), tr = S.rm && toursOf(cid).find(t => t.id === S.rm.t), rm = tr ? S.rm : null, tg = !rm && S.rw && CL(cid).inv?.[lid]?.[S.rw.w], rw = tg ? S.rw : null, grp = tr ? tr.kind === 'g' : tg ? tg.k === 'g' : modeI() === 'gl';
-  const id = DB.push(P(cid, 'races'), { lid, at: Date.now(), dur: durOf(cid), base: Math.max(...R.map(x => x.base)), l, ...(rm && { t: rm.t, m: rm.m }), ...(rw && { w: rw.w, wm: rw.m }), ...(grp && { e: 'g' }) }), avant = { rc: S.rc, ro: o, rm, rw, rg: S.rg }, vt = $txt(victoireT(cid, CL(cid).races[id])); videI(); keepS(); if (rm) { S.rt = 'tour'; go('renc'); } else render(); toast(`Course enregistrée. Victoire ${vt}`, { cls: 'ok', undo: () => { Object.assign(S, avant); keepS(); DB.set(P(cid, 'races/' + id), null); } });
+  const id = DB.push(P(cid, 'races'), { lid, at: Date.now(), dur: durOf(cid), base: Math.max(...R.map(x => x.base)), l, ...(rm && { t: rm.t, m: rm.m }), ...(rw && { w: rw.w, wm: rw.m }), ...(grp && { e: 'g' }) }), avant = { rc: S.rc, ro: o, rm, rw, rg: S.rg, rb: S.rb }, vt = $txt(victoireT(cid, CL(cid).races[id])); videI(); keepS(); if (rm) { S.rt = 'tour'; go('renc'); } else { render(); $('.prog .nx')?.scrollIntoView({ block: 'center' }); } toast(`Course enregistrée. Victoire ${vt}`, { cls: 'ok', undo: () => { Object.assign(S, avant); keepS(); DB.set(P(cid, 'races/' + id), null); } });
 };
 A.rcDel = d => { const { cid } = S, r = clone(CL(cid).races?.[d.id]); DB.set(P(cid, 'races/' + d.id), null); toast('Course retirée.', { undo: () => DB.set(P(cid, 'races/' + d.id), r) }); };
 /** Passages évalués d'un élève, pour sa fiche */

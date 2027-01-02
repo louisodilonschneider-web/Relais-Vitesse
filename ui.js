@@ -84,8 +84,8 @@ A.importDF = () => { const old = LS.get('chronoDF.v1').classes, u = {}, have = c
 /* ================= CLASSE ================= */
 V.class = () => {
   const c = CL(S.cid).info; if (!c) return null; const t = S.tab || 'lessons';
-  const body = { lessons: tLessons, students: tStudents, eval: tEval, seq: tSeq, inst: tInst, vids: tVids }[t] || tLessons;
-  return { t: esc(c.name), s: `Relais de ${c.dur || 10} s · ${pl(studentsOf(S.cid).length, 'élève')}`, b: tabsH(t, [['lessons', 'Leçons'], ['students', 'Élèves'], ['eval', 'Évaluation'], ['seq', 'Séquence'], ['inst', 'Installation'], ['vids', 'Vidéos']], 'tab') + body(S.cid) };
+  const body = { lessons: tLessons, students: tStudents, eval: tEval, seq: tSeq, inst: tInst, hist: tHist, vids: tVids }[t] || tLessons;
+  return { t: esc(c.name), s: `Relais de ${c.dur || 10} s · ${pl(studentsOf(S.cid).length, 'élève')}`, b: tabsH(t, [['lessons', 'Leçons'], ['students', 'Élèves'], ['eval', 'Évaluation'], ['seq', 'Séquence'], ['inst', 'Installation'], ['hist', 'Historique'], ['vids', 'Vidéos']], 'tab') + body(S.cid) };
 };
 function tLessons(cid) {
   const L = lessonsOf(cid), all = passesOf(cid), n = studentsOf(cid).length, next = L.length ? Math.max(...L.map(l => l.num)) + 1 : 1;
