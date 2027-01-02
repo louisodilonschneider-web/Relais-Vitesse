@@ -1,7 +1,7 @@
 'use strict';
 /* RELAIS VITESSE — noyau : utilitaires, stockage, règles de l'article, calculs.
    Aucune donnée d'élève dans ce dossier : tout vit dans le navigateur de l'appareil. */
-const VERSION = 'V10 · 2 janvier 2027';
+const VERSION = 'V11 · 2 janvier 2027';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -23,16 +23,33 @@ function writeTree(root, path, val) {
   const l = ks[ks.length - 1];
   if (val == null) { delete o[l]; for (let i = st.length - 1; i >= 0; i--) { const [p, k] = st[i]; if (!Object.keys(p[k]).length) delete p[k]; else break; } } else o[l] = clone(val);
 }
+/* Chaque saisie a sa date, pour réunir deux appareils (sauve.js). Une saisie = une feuille de l'arbre, sauf ces objets qui forment un tout. */
+const TS = 'relaisV.ts', BLOC = { students: 4, lessons: 4, perfs: 4, pass: 4, groups: 4, force: 5 };
+const atomPath = p => { const k = p.split('/'), n = k[0] === 'classes' && BLOC[k[2]]; return n && k.length > n ? k.slice(0, n).join('/') : p; };
+function atoms(v, p = '', out = {}) {
+  const k = p ? p.split('/') : [], n = k[0] === 'classes' && BLOC[k[2]];
+  if (v && typeof v === 'object' && !(n && k.length >= n)) for (const [x, y] of Object.entries(v)) atoms(y, p ? p + '/' + x : x, out); else if (v != null) out[p] = v;
+  return out;
+}
 const DB = {
-  data: LS.get(KEY) || {}, subs: new Set(), failed: false,
-  persist() { if (LS.set(KEY, this.data)) this.failed = false; else if (!this.failed) { this.failed = true; toast('Sauvegarde impossible sur cet appareil (navigation privée ou mémoire pleine). Exportez vos données dans Réglages.', { cls: 'bad', ms: 8000 }); } },
+  data: LS.get(KEY) || {}, ts: LS.get(TS) || {}, subs: new Set(), failed: false,
+  persist() { if (LS.set(TS, this.ts) && LS.set(KEY, this.data)) this.failed = false; else if (!this.failed) { this.failed = true; toast('Sauvegarde impossible sur cet appareil (navigation privée ou mémoire pleine). Faites une sauvegarde depuis l\'accueil.', { cls: 'bad', ms: 8000 }); } },
   get(p) { return p.split('/').reduce((o, k) => o == null ? undefined : o[k], this.data); },
   set(p, v) { this.update('', { [p]: v }); },
-  update(base, obj) { const full = {}; for (const [k, v] of Object.entries(obj)) { const p = base ? base + '/' + k : k; writeTree(this.data, p, v); full[p] = v ?? null; } Remote.push(full); this.changed(); },
+  update(base, obj) { const full = {}; for (const [k, v] of Object.entries(obj)) { const p = base ? base + '/' + k : k; this.stamp(p, v); full[p] = v ?? null; } Remote.push(full); this.changed(); },
+  /** Écrit et date seulement ce qui change ; une suppression laisse sa date au chemin supprimé */
+  stamp(p, v) {
+    if (p.startsWith('classes/demo')) return writeTree(this.data, p, v);
+    const q = atomPath(p), now = Date.now(), a = atoms(clone(this.get(q)), q); writeTree(this.data, p, v); const b = atoms(this.get(q), q);
+    if (!Object.keys(b).length) { if (Object.keys(a).length) { for (const k of Object.keys(this.ts)) if (k.startsWith(q + '/')) delete this.ts[k]; this.ts[q] = now; } return; }
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) this.ts[k] = now;
+  },
+  /** Changements déjà datés, venus d'un autre appareil */
+  apply(u, ts) { for (const [p, v] of Object.entries(u)) writeTree(this.data, p, v); this.ts = ts; if (Object.keys(u).length) Remote.push(u); this.changed(); },
   push(p, v) { const id = uid(); this.set(p + '/' + id, v); return id; },
   changed() { this.persist(); this.subs.forEach(f => f()); },
 };
-addEventListener('storage', e => { if (e.key === KEY) { DB.data = LS.get(KEY) || {}; DB.subs.forEach(f => f()); } });
+addEventListener('storage', e => { if (e.key === KEY) { DB.data = LS.get(KEY) || {}; DB.ts = LS.get(TS) || {}; DB.subs.forEach(f => f()); } });
 
 /* ---------- Réglages ---------- */
 /* Barème fixé par Louis le 1er janvier 2027 : 8 / 4 / 4 / 4. Les anciens réglages wMot, wMeth et wSoc (10/5/5) ne sont plus lus. */

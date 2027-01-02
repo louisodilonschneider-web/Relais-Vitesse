@@ -15,8 +15,11 @@ Déposer tous les fichiers à la racine du dépôt, puis Settings > Pages > Depl
 ## Données
 Ce dépôt ne contient et ne doit contenir **aucune donnée d'élève**. Prénoms, initiales, performances et vidéos restent dans le navigateur de l'appareil. Ne jamais déposer ici un fichier `relais-vitesse-….json`. Le code du professeur arrête les curieux, il ne chiffre rien : la vraie protection est que les données ne quittent pas l'appareil de l'enseignant.
 
+## Passer d'un appareil à l'autre
+Bouton **Sauvegarde** de l'accueil enseignant : envoyer un fichier depuis un appareil, le recevoir sur l'autre, et inversement. Les données se complètent ; en cas de différence, la saisie la plus récente est gardée. Les vidéos ne sont pas dans le fichier.
+
 ## Fichiers
-`core.js` règles et calculs, `ui.js` écrans de l'enseignant et du kiosque, `eleves.js` accueil, verrou et espace élèves, `media.js` chrono et vidéo, `contenu.js` textes de la séquence, `sync.js` synchronisation facultative, `sw.js` mode hors ligne.
+`core.js` règles et calculs, `ui.js` écrans de l'enseignant et du kiosque, `eleves.js` accueil, verrou et espace élèves, `media.js` chrono et vidéo, `contenu.js` textes de la séquence, `sauve.js` sauvegarde et échange par fichier, `lecon1.js` leçon 1, `sync.js` synchronisation facultative, `sw.js` mode hors ligne.
 
 ## Ancien site
 « Sprint EPS » (mai 2026) reste accessible dans `ancien/`.

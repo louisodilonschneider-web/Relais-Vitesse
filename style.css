@@ -143,3 +143,4 @@ td.me{outline:4px solid var(--ink);outline-offset:-4px}.po{display:none}
 .rts{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:3px}.rt{color:#fff;font-size:12px;line-height:18px;padding:0 7px;border-radius:4px}
 .vol .chev{transition:none}.vol[open] .chev{transform:rotate(-135deg) translate(-3px,-3px)}
 .vbt{flex:none;background:var(--raised)}.vbt i{width:0;height:0;border:solid transparent;border-width:6px 0 6px 10px;border-left-color:currentColor}
+.svb{flex-direction:row;align-items:center;flex-wrap:wrap}.svb .grow{flex:1 1 240px}
