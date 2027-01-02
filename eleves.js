@@ -12,21 +12,26 @@ function pinHash(s) { let a = 0xdeadbeef, b = 0x41c6ce57; for (let r = 0; r < 20
 const pinLen = () => { const w = settings(); return w.pin ? String(w.pin).length : w.pinL; };
 const pinOk = v => { const w = settings(); return w.pin ? v === String(w.pin) : pinHash(v) === w.pinH; };
 const WAIT = 'relaisV.essais';
-A.unlock = () => {
-  let v = '', timer; const n = pinLen(), kio = !!S.k;
-  modal(`<h2>Code du professeur</h2><div class="pdots" aria-live="polite">${'<i></i>'.repeat(n)}</div><div class="pin">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? '<span></span>' : `<button data-n="${k}" ${k === '⌫' ? 'aria-label="Effacer"' : ''}>${k}</button>`).join('')}</div><p class="small" id="pmsg" role="status"></p><div class="row end"><button class="btn" data-close>${kio ? 'Rester dans le kiosque' : 'Revenir à l\'espace élèves'}</button></div>`, (x, close, m) => {
+/** Demande le code du professeur ; rend true s'il est bon, false si l'on ferme */
+const askPin = (pourquoi = '', rester = 'Annuler') => new Promise(res => {
+  let v = '', timer, bon = false; const n = pinLen();
+  modal(`<h2>Code du professeur</h2>${pourquoi ? `<p>${pourquoi}</p>` : ''}<div class="pdots" aria-live="polite">${'<i></i>'.repeat(n)}</div><div class="pin">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? '<span></span>' : `<button data-n="${k}" ${k === '⌫' ? 'aria-label="Effacer"' : ''}>${k}</button>`).join('')}</div><p class="small" id="pmsg" role="status"></p><div class="row end"><button class="btn" data-close>${rester}</button></div>`, (x, close, m) => {
     const dots = () => $$('.pdots i', x).forEach((i, j) => i.classList.toggle('f', j < v.length)), msg = t => { $('#pmsg', x).textContent = t; };
     const left = () => Math.ceil(((LS.get(WAIT)?.until || 0) - Date.now()) / 1000);
     const tick = () => { const s = left(), off = s > 0; $$('[data-n]', x).forEach(b => { b.disabled = off; }); if (off) msg(`Trop d'essais. Réessayez dans ${s} s.`); else if (timer) { clearInterval(timer); timer = 0; msg(''); } };
     const block = () => { timer = timer || setInterval(tick, 500); tick(); };
-    if (left() > 0) block(); m.onclose = () => clearInterval(timer);
+    if (left() > 0) block(); m.onclose = () => { clearInterval(timer); res(bon); };
     const key = k => {
       if (left() > 0) return; v = k === '⌫' ? v.slice(0, -1) : v + k; dots(); if (v.length < n) return;
-      if (pinOk(v)) { LS.set(WAIT, null); LS.set('relaisV.prof', 1); close(); if (kio) { const { cid, lid, k } = S.k; delete S.k; go('lesson', { cid, lid, lt: echauf(k) ? 'warm' : k }); } else if (LIBRES.includes(S.v)) go('home'); else render(); return; }
+      if (pinOk(v)) { LS.set(WAIT, null); bon = true; close(); return; }
       const e = (LS.get(WAIT)?.n || 0) + 1; LS.set(WAIT, { n: e, until: e % 5 === 0 ? Date.now() + 30000 : 0 }); v = ''; dots(); if (e % 5 === 0) block(); else msg('Ce n\'est pas le bon code.');
     };
     x.addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) key(b.dataset.n); }); x.addEventListener('keydown', e => { if (/^\d$/.test(e.key)) key(e.key); if (e.key === 'Backspace') key('⌫'); });
   });
+});
+A.unlock = async () => {
+  if (!await askPin('', S.k ? 'Rester dans le kiosque' : 'Revenir à l\'espace élèves')) return; LS.set('relaisV.prof', 1);
+  if (S.k) { const { cid, lid, k } = S.k; delete S.k; go('lesson', { cid, lid, lt: echauf(k) ? 'warm' : k }); } else if (LIBRES.includes(S.v)) go('home'); else render();
 };
 A.profLock = () => { LS.set('relaisV.prof', 0); go('accueil'); toast('Espace enseignant fermé. Le code sera demandé.'); };
 A.copyUrl = () => copy(SITE, 'Adresse copiée.');

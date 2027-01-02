@@ -99,19 +99,45 @@ function openCamera({ title, sec, meta, saved }) {
   }
   live();
 }
-async function openVideo(id, canDel) {
-  const v = await VID.get(id).catch(() => null); if (!v) return toast('Cette vidéo n\'est pas sur cet appareil.');
-  const m = full(`${nm(v.cid, v.d)} → ${nm(v.cid, v.r)}`, ''), pl = player(m, v.blob, canDel ? '<div class="row end"><button class="btn del" data-no>Supprimer cette vidéo</button></div>' : '<p>À quel moment le receveur est-il parti ? Le « Hop ! » est-il dit entre les lattes ? Le receveur regarde-t-il devant ?</p>');
-  const close = () => { pl.free(); m.remove(); }; $('[data-x]', m).onclick = close;
-  const d = $('[data-no]', m); if (d) d.onclick = async () => { if (await ask('Supprimer cette vidéo ?', 'Elle sera effacée de cet appareil.', 'Supprimer', true)) { await VID.del(id); close(); render(); } };
+/** Résultat du passage filmé : écart à la cible, écrit dans la couleur du contrat (choix de Louis, 2 janvier 2027). t = écrit en grand, k = contrat, d = la même chose en mots */
+const signe = e => (e < 0 ? '−' : '+') + Math.abs(e);
+function vidRes(v, all = passesOf(v.cid)) {
+  const p = all.find(x => x.vid === v.id); if (!p) return { t: '', k: 0, d: Object.values(D).some(d => d?.vid === v.id) ? 'Résultat à noter dans le relais' : 'Résultat non noté' };
+  const c = pCible(v.cid, p), e = p.n != null && c != null ? p.n - c : null;
+  return { k: p.stage, no: !p.ok, t: e != null ? signe(e) : p.n != null ? 'plot ' + p.n : p.ok ? 'Réussi' : 'Manqué', s: !p.ok && p.n != null ? 'manqué' : '', d: `${p.stage ? `Contrat ${CT[p.stage].n}` : 'Zone libre'}, ${p.ok ? 'réussi' : 'manqué'}${p.n != null ? `, plot ${p.n}` : ''}${c != null ? `, cible ${c}` : ''}` };
 }
-/** Remplit une zone <div data-vids> après l'affichage */
-let vidUrls = [];
+const vidChip = r => r.t ? `<span class="vr v${r.k}">${r.t}${r.s ? `<small>${r.s}</small>` : ''}</span>` : '';
+/** Efface des vidéos de cet appareil. Au kiosque, il faut le code du professeur */
+async function delVid(ids) {
+  const n = ids.length, un = n === 1; if (!n) return false;
+  if (!await (S.k ? askPin(un ? 'Il faut le code pour supprimer cette vidéo.' : 'Il faut le code pour supprimer ces vidéos.') : ask(un ? 'Supprimer cette vidéo ?' : `Supprimer ${n} vidéos ?`, `${un ? 'Elle sera effacée' : 'Elles seront effacées'} de cet appareil, sans retour possible. Le résultat du passage reste.`, 'Supprimer', true))) return false;
+  try { for (const id of ids) { await VID.del(id); VSEL.delete(id); for (const d of Object.values(D)) if (d?.vid === id) delete d.vid; } } catch (e) { toast('La vidéo n\'a pas pu être supprimée. Réessayez.', { cls: 'bad' }); render(); return false; }
+  keepD(); render(); toast(un ? 'Vidéo supprimée.' : `${n} vidéos supprimées.`); return true;
+}
+const VSEL = new Set(); // vidéos choisies dans la page Vidéos
+async function openVideo(id) {
+  const v = await VID.get(id).catch(() => null); if (!v) return toast('Cette vidéo n\'est pas sur cet appareil.');
+  const r = vidRes(v), m = full(`${nm(v.cid, v.d)} → ${nm(v.cid, v.r)}`, ''), pl = player(m, v.blob, `${S.k ? '<p>À quel moment le receveur est-il parti ? Le « Hop ! » est-il dit entre les lattes ? Le receveur regarde-t-il devant ?</p>' : ''}<div class="row"><span class="grow small">${r.d}</span><button class="btn del" data-no>Supprimer cette vidéo</button></div>`);
+  $('.hd b', m).insertAdjacentHTML('afterend', vidChip(r));
+  const close = () => { pl.free(); m.remove(); }; $('[data-x]', m).onclick = close;
+  $('[data-no]', m).onclick = async () => { if (await delVid([id])) close(); };
+}
+/** Remplit une zone <div data-vids> après l'affichage : data-sid (un élève), data-gid (un groupe) ou data-all (page Vidéos, à cocher) */
+let vidUrls = [], vidN = 0;
 async function fillVids() {
-  vidUrls.forEach(u => URL.revokeObjectURL(u)); vidUrls = [];
-  for (const el of $$('[data-vids]')) {
-    const { cid, sid, gid, lid, max } = el.dataset; const ids = gid ? gMembers(groupsOf(cid, lid).find(g => g.id === gid) || { pairs: [], judges: [] }) : null;
-    const a = (await VID.of(cid, v => sid ? v.d === sid || v.r === sid : ids.includes(v.d) || ids.includes(v.r))).slice(0, +max || 6); if (!el.isConnected) continue;
-    el.innerHTML = a.length ? a.map(v => `<div class="vid"><button data-a="vid" data-id="${v.id}" aria-label="Revoir ${nm(cid, v.d)} vers ${nm(cid, v.r)}"><video muted playsinline preload="metadata" src="${vidUrls[vidUrls.push(URL.createObjectURL(v.blob)) - 1]}#t=0.1"></video></button><div class="small"><b>${nm(cid, v.d)} → ${nm(cid, v.r)}</b><br>${new Date(v.at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div></div>`).join('') : '<div class="empty" style="grid-column:1/-1">Aucune vidéo validée sur cet appareil.</div>';
+  const moi = ++vidN, els = $$('[data-vids]'), U = []; if (!els.length) { vidUrls.forEach(u => URL.revokeObjectURL(u)); vidUrls = []; return; }
+  for (const el of els) {
+    const { cid, sid, gid, lid, all } = el.dataset, max = +el.dataset.max || 6, ids = gid ? gMembers(groupsOf(cid, lid).find(g => g.id === gid) || { pairs: [], judges: [] }) : null, PS = {};
+    const L = all ? (await VID.all()).filter(v => !cid || v.cid === cid).sort((x, y) => y.at - x.at) : await VID.of(cid, v => sid ? v.d === sid || v.r === sid : ids.includes(v.d) || ids.includes(v.r));
+    if (moi !== vidN || !el.isConnected) { U.forEach(u => URL.revokeObjectURL(u)); return; }
+    el.innerHTML = L.length ? L.slice(0, max).map(v => { const r = vidRes(v, PS[v.cid] = PS[v.cid] || passesOf(v.cid)), q = `${nm(v.cid, v.d)} → ${nm(v.cid, v.r)}`, on = VSEL.has(v.id); return `<div class="vid ${all && on ? 'sel' : ''}"><button data-a="vid" data-id="${v.id}" aria-label="Revoir ${q}. ${r.d}"><video muted playsinline preload="metadata" src="${U[U.push(URL.createObjectURL(v.blob)) - 1]}#t=0.1"></video>${vidChip(r)}</button><div class="small"><b>${q}</b><span>${r.d}</span><span class="muted">${all ? `${esc(CL(v.cid).info?.name || 'Classe supprimée')} · ` : ''}${new Date(v.at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>${all ? `<label class="vck"><input type="checkbox" data-c="vsel" data-id="${v.id}" ${on ? 'checked' : ''}>Choisir</label>` : `<button class="btn sm" data-a="vidDel" data-id="${v.id}" aria-label="Supprimer la vidéo ${q}">Supprimer</button>`}</div></div>`; }).join('') + (L.length > max ? `<button class="btn" style="grid-column:1/-1" data-a="vidMore">Voir plus de vidéos (${L.length - max})</button>` : '') : '<div class="empty" style="grid-column:1/-1">Aucune vidéo validée sur cet appareil.</div>';
+    if (all) { vidL = L.map(v => v.id); for (const id of [...VSEL]) if (!vidL.includes(id)) VSEL.delete(id); vselBar(); }
   }
+  vidUrls.forEach(u => URL.revokeObjectURL(u)); vidUrls = U;
+}
+let vidL = [];
+/** Barre de la page Vidéos : combien sont choisies */
+function vselBar() {
+  const n = VSEL.size, b = $('#vdel'), t = $('#vall'); if (!b) return; b.disabled = !n; b.textContent = n ? `Supprimer ${pl(n, 'vidéo')}` : 'Supprimer';
+  t.disabled = !vidL.length; t.textContent = n && n === vidL.length ? 'Ne rien choisir' : `Tout choisir${vidL.length ? ` (${vidL.length})` : ''}`;
 }

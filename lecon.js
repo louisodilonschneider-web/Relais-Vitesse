@@ -49,7 +49,7 @@ function runG(k) {
   <div class="tapg rung">${R.map(({ s, v }) => `<button class="${v.length ? 'on' : ''}" data-a="runN" data-k="${k}" data-sid="${s.id}"><b>${esc(sname(s))}</b><span>${K[s.id] ? `${K[s.id]} au kiosque` : v.length ? 'vue' + (v.length > 1 ? 's' : '') : 'Pas encore'}</span><em class="num">${v.length}</em></button>`).join('')}</div>
   <p class="small muted">${tot ? `${pl(tot, 'course')} en tout, ${fr(tot / st.length)} par élève${no ? `, ${pl(no, 'élève')} sans course` : ''}. ` : ''}« Au kiosque » : relais notés par les élèves eux-mêmes.</p></div>`;
 }
-A.runN = d => { DB.push(P(S.cid, `runs/${S.lid}/${d.k}/${d.sid}`), Date.now()); beep(520, .07); };
+A.runN = d => { DB.push(P(S.cid, `runs/${S.lid}/${d.k}/${d.sid}`), Date.now()); }; // sans son : choix de Louis, 2 janvier 2027
 A.runNo = d => DB.set(P(S.cid, `runs/${S.lid}/${d.k}/${d.sid}/${d.id}`), null);
 A.tmode = d => { S.tm = d.val; keepS(); render(); };
 /** Échauffement côté élèves : la consigne en grand, le chrono des gammes, aucune saisie */

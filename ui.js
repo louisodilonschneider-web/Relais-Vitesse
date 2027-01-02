@@ -204,7 +204,7 @@ V.group = () => {
   const here = gMembers(g).filter(s => att(cid, lid, s) !== 'A'), solo = S.k ? sit === 'solo' : eltsOf(CL(cid).lessons[lid]).some(([k]) => k === 'solo');
   const T = S.k && solo ? [['solo', 'Courses seul'], ['help', 'Aide']] : [...(solo ? [['solo', 'Courses seul']] : []), ['relay', sit === 'eval' ? 'Tentatives' : 'Relais'], ['vids', 'Vidéos'], ['help', 'Aide']], t = T.some(x => x[0] === S.gt) ? S.gt : S.k ? T[0][0] : 'relay';
   const body = t === 'solo' ? `<div class="note">Cours ${durOf(cid) / 2} secondes à fond. Au coup de sifflet, on note le <b>dernier plot atteint</b>. Une course départ arrêté, une course départ lancé.</div>${chronoBtns(cid)}${perfList(cid, here.filter(s => att(cid, lid, s) === 'P'))}`
-    : t === 'vids' ? `<div class="row"><button class="btn" data-a="film">Filmer une transmission</button></div><div class="vids" data-vids data-cid="${cid}" data-lid="${lid}" data-gid="${g.id}" data-max="12"></div>` : t === 'help' ? solo && S.k ? cibleH : helpH() : relayH(cid, lid, g, here);
+    : t === 'vids' ? `<div class="row"><button class="btn" data-a="film">Filmer une transmission</button>${S.k ? '' : `<button class="btn" data-a="films" data-cid="${cid}">Toutes les vidéos de la classe</button>`}</div><div class="vids" data-vids data-cid="${cid}" data-lid="${lid}" data-gid="${g.id}" data-max="12"></div>` : t === 'help' ? solo && S.k ? cibleH : helpH() : relayH(cid, lid, g, here);
   return { t: esc(g.name), s: S.k ? `${sitNom(sit)} · Leçon ${CL(cid).lessons[lid].num}` : `${esc(CL(cid).info.name)}`, b: tabsH(t, T, 'gtab', 'fit') + body };
 };
 A.gtab = d => go('group', { gt: d.t });
@@ -271,7 +271,17 @@ A.savePass = () => {
   reD(); scrollTo(0, 0);
 };
 A.undoPass = async x => { const { cid } = ctx(), p = clone(CL(cid).pass?.[x.id]); if (!p) return; DB.set(P(cid, 'pass/' + x.id), null); toast('Passage retiré.', { undo: () => DB.set(P(cid, 'pass/' + x.id), p) }); };
-A.vid = d => openVideo(d.id, !S.k);
+A.vid = d => openVideo(d.id);
+A.vidDel = d => delVid([d.id]);
+A.vidMore = (d, el) => { const z = el.closest('[data-vids]'); z.dataset.max = +z.dataset.max + 12; fillVids(); };
+/** Page Vidéos du professeur : toutes celles de l'appareil, à choisir puis supprimer */
+V.films = () => { const cl = classesList(), c = cl.some(x => x.id === S.fc) ? S.fc : ''; return { t: 'Vidéos', s: 'Sur cet appareil', b: `<section class="row vbar">${cl.length > 1 ? `<label class="row">Classe <select style="width:auto" data-c="fc"><option value="">Toutes</option>${cl.map(x => `<option value="${x.id}" ${x.id === c ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : ''}<span class="grow"></span><button class="btn" id="vall" data-a="vall">Tout choisir</button><button class="btn danger" id="vdel" data-a="vdel" disabled>Supprimer</button></section><div class="vids" data-vids data-all="1" data-cid="${c}" data-max="24"></div>` }; };
+A.films = d => { VSEL.clear(); go('films', { ff: S.v, fc: d.cid || '' }); };
+CH.fc = el => { VSEL.clear(); S.fc = el.value; keepS(); render(); };
+CH.vsel = (el, d) => { VSEL[el.checked ? 'add' : 'delete'](d.id); el.closest('.vid').classList.toggle('sel', el.checked); vselBar(); };
+A.vall = () => { const tout = VSEL.size !== vidL.length; VSEL.clear(); if (tout) vidL.forEach(id => VSEL.add(id)); $$('[data-c=vsel]').forEach(x => { x.checked = tout; x.closest('.vid').classList.toggle('sel', tout); }); vselBar(); };
+A.vdel = () => delVid([...VSEL]);
+{ const b = A.back; A.back = () => !S.k && S.v === 'films' ? go(S.ff === 'group' ? 'group' : 'settings') : b(); }
 
 /* ---------- Kiosque : verrou ---------- */
 A.lock = d => {
@@ -387,7 +397,7 @@ V.settings = () => {
   <section class="card"><h2>Sauvegarde</h2><p>Les données restent dans ce navigateur. Sauvegardez après chaque leçon, ou pour passer de l'ordinateur à la tablette.</p><p class="small muted">${derniere()}</p><div class="row"><button class="btn pri" data-a="save">Sauvegarder ou recevoir</button></div></section>
   <section class="card"><h2>Code du professeur</h2><p>Il ouvre l'espace enseignant et ferme le kiosque.</p><label class="f"><span>Nouveau code, 4 à 8 chiffres</span><input id="pin" inputmode="numeric" autocomplete="off" maxlength="8" data-c="pin" placeholder="Code actuel conservé"></label><p class="small muted">Il arrête les curieux. Il ne protège pas contre quelqu'un qui saurait fouiller dans le navigateur de cette tablette : ne la laissez pas sans surveillance.</p><div class="row"><button class="btn" data-a="profLock">Verrouiller cet appareil</button></div></section>
   <section class="card"><h2>Poids de la note</h2><div class="fg">${PW.map(([k, l]) => `<label class="f"><span>${l}</span><input type="number" min="0" max="20" id="${k}" data-c="w" data-k="${k}" value="${w[k]}"></label>`).join('')}</div><p class="small ${sum(PW.map(([k]) => w[k])) === 20 ? 'muted' : ''}">Total : ${sum(PW.map(([k]) => w[k]))}. La note est toujours ramenée sur 20.</p><p class="small muted">Ce réglage vaut pour cet appareil. Sur leur téléphone, les élèves estiment leur note avec 8 / 4 / 4 / 4.</p></section>
-  <section class="card"><h2>Vidéos</h2><p id="vsz">Calcul en cours…</p><p class="small muted">Les vidéos ne quittent jamais l'appareil et ne sont pas dans la sauvegarde. Vérifiez l'autorisation de droit à l'image avant de filmer, et effacez-les en fin de séquence.</p><button class="btn danger" data-a="delVids">Effacer toutes les vidéos</button></section>
+  <section class="card"><h2>Vidéos</h2><p id="vsz">Calcul en cours…</p><p class="small muted">Les vidéos ne quittent jamais l'appareil et ne sont pas dans la sauvegarde. Vérifiez l'autorisation de droit à l'image avant de filmer, et effacez-les en fin de séquence.</p><div class="row"><button class="btn pri" data-a="films">Voir et supprimer des vidéos</button><button class="btn danger" data-a="delVids">Effacer toutes les vidéos</button></div></section>
   <section class="card"><h2>Plusieurs appareils</h2><p>État : <b>${syncLabel()}</b></p><p class="small muted">${Sync.code ? liveTxt() : 'Tablette et téléphone se mettent à jour en direct, avec la même base Firebase que votre site de demi-fond.'}</p><div class="row"><button class="btn" data-a="live">${Sync.code ? 'Gérer le direct' : 'Activer le direct'}</button></div></section></div>` };
 };
 CH.pin = el => { if (/^\d{4,8}$/.test(el.value)) { DB.update('settings', { pin: null, pinH: pinHash(el.value), pinL: el.value.length }); toast('Nouveau code enregistré.', { cls: 'ok' }); } else { toast('Le code comporte 4 à 8 chiffres.'); render(); } };
