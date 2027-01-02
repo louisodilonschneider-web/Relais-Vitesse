@@ -95,7 +95,7 @@ function openCamera({ title, sec, meta, saved }) {
   function review(blob) {
     clear(); pl = player(m, blob, '<div class="row nw"><button class="btn big del grow" data-no>Supprimer</button><button class="btn big go grow" data-yes>Valider</button></div>');
     $('[data-no]', pl.bar).onclick = () => { toast('Vidéo supprimée.'); live(); };
-    $('[data-yes]', pl.bar).onclick = async ev => { ev.target.disabled = true; const v = { id: 'v' + uid(), ...meta, at: Date.now(), blob }; try { await VID.put(v); close(); toast('Vidéo gardée sur la fiche des deux élèves.', { cls: 'ok' }); saved?.(v.id); } catch (e) { ev.target.disabled = false; toast('La vidéo n\'a pas pu être gardée : mémoire pleine ou navigation privée. Supprimez d\'anciennes vidéos.', { cls: 'bad', ms: 7000 }); } };
+    $('[data-yes]', pl.bar).onclick = async ev => { ev.target.disabled = true; const v = { id: 'v' + uid(), ...meta, at: Date.now(), blob }; try { await VID.put(v); close(); toast('Vidéo gardée sur la fiche des deux élèves.', { cls: 'ok' }); saved?.(v.id); place().then(p => { if (p.libre != null && p.libre < 50 * MOV) toast('Il reste peu de place pour les vidéos sur cet appareil. Le professeur peut en supprimer dans Réglages.', { cls: 'bad', ms: 8000 }); }).catch(() => { }); } catch (e) { ev.target.disabled = false; toast('La vidéo n\'a pas pu être gardée : mémoire pleine ou navigation privée. Supprimez d\'anciennes vidéos.', { cls: 'bad', ms: 7000 }); } };
   }
   live();
 }
@@ -114,6 +114,14 @@ async function delVid(ids) {
   try { for (const id of ids) { await VID.del(id); VSEL.delete(id); for (const d of Object.values(D)) if (d?.vid === id) delete d.vid; } } catch (e) { toast('La vidéo n\'a pas pu être supprimée. Réessayez.', { cls: 'bad' }); render(); return false; }
   keepD(); render(); toast(un ? 'Vidéo supprimée.' : `${n} vidéos supprimées.`); return true;
 }
+const MO = 1e6, MOV = 4; // un film de 10 s pèse environ 4 Mo (3 Mbit/s)
+/** Place des vidéos sur l'appareil, d'après le navigateur : { n, mo, libre } en Mo ; libre est null s'il ne le dit pas */
+async function place() {
+  const a = await VID.all(), e = await navigator.storage?.estimate?.().catch(() => null);
+  return { n: a.length, mo: sum(a.map(v => v.blob?.size || 0)) / MO, libre: e?.quota ? Math.max(0, e.quota - (e.usage || 0)) / MO : null };
+}
+const poids = mo => mo >= 1000 ? `${fr(mo / 1000)} Go` : `${fr(mo, 0)} Mo`;
+const placeT = p => `<b>${p.n ? `${pl(p.n, 'vidéo')}, ${poids(p.mo)}` : 'Aucune vidéo'}</b> sur cet appareil.${p.libre == null ? '' : p.libre < 50 * MOV ? ` Il reste peu de place, environ ${pl(Math.floor(p.libre / MOV), 'vidéo')} : supprimez-en.` : ` Le navigateur peut encore en garder ${p.libre / MOV > 2000 ? 'plusieurs milliers' : `environ ${fr(Math.floor(p.libre / MOV / 10) * 10, 0)}`}.`}`;
 const VSEL = new Set(); // vidéos choisies dans la page Vidéos
 async function openVideo(id) {
   const v = await VID.get(id).catch(() => null); if (!v) return toast('Cette vidéo n\'est pas sur cet appareil.');
