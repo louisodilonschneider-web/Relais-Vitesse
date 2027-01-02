@@ -168,3 +168,13 @@ td.me{outline:4px solid var(--ink);outline-offset:-4px}.po{display:none}
 .kn{grid-column:span 2}.kn b{font-size:18px;line-height:1.35}.lrow summary{cursor:pointer;min-height:32px;text-decoration:underline;text-underline-offset:3px}
 .lrow details:not([open])>p{display:none}
 @media(max-width:600px){.stt td.name{white-space:normal;width:120px;min-width:120px;max-width:120px}}
+
+/* direct, kiosque par situation, courses comptées */
+.live{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:4px 10px;border:0;background:none;color:inherit;font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap}.live i{width:10px;height:10px;border-radius:50%;background:#EE7B19;flex:none}.live.on i{background:#5FBF6A}@media(max-width:480px){.live{padding:4px 6px}.live.on span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+.note.okn{background:var(--ok-s);color:var(--ok)}
+.qrl{display:grid;gap:16px;grid-template-columns:minmax(150px,210px) 1fr;align-items:start}.qrb{background:#fff;border:1px solid var(--line);border-radius:var(--r);aspect-ratio:1;overflow:hidden}.qrb svg{display:block;width:100%;height:100%}.code{font-size:20px;font-weight:700;letter-spacing:.04em;overflow-wrap:anywhere}@media(max-width:560px){.qrl{grid-template-columns:1fr}.qrb{max-width:230px}}
+.kb{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border:1.5px solid var(--ink);border-radius:var(--r);background:var(--brand-soft)}.kb .grow{flex:1 1 200px}.kb .grow b,.kb .grow span{display:block}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px}
+.kw h2{font-size:30px}.kw .lead{font-size:22px;line-height:1.45}.kw .clkb{font-size:64px}
+.rung button{position:relative;padding-right:46px;background:var(--raised);border-color:var(--line)}.rung button.on{border-color:var(--ink);background:var(--brand-soft)}.rung em{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-style:normal;font-size:24px;font-weight:800}.der{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:44px}.der .grow{flex:1 1 160px}
+@media(max-width:480px){.lg{display:none}}@media(max-width:400px){.live span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}

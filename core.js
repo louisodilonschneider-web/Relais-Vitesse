@@ -1,7 +1,7 @@
 'use strict';
 /* RELAIS VITESSE — noyau : utilitaires, stockage, règles de l'article, calculs.
    Aucune donnée d'élève dans ce dossier : tout vit dans le navigateur de l'appareil. */
-const VERSION = 'V17 · 2 janvier 2027';
+const VERSION = 'V18 · 2 janvier 2027';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -36,18 +36,20 @@ const DB = {
   persist() { if (LS.set(TS, this.ts) && LS.set(KEY, this.data)) this.failed = false; else if (!this.failed) { this.failed = true; toast('Sauvegarde impossible sur cet appareil (navigation privée ou mémoire pleine). Faites une sauvegarde depuis l\'accueil.', { cls: 'bad', ms: 8000 }); } },
   get(p) { return p.split('/').reduce((o, k) => o == null ? undefined : o[k], this.data); },
   set(p, v) { this.update('', { [p]: v }); },
-  update(base, obj) { const full = {}; for (const [k, v] of Object.entries(obj)) { const p = base ? base + '/' + k : k; this.stamp(p, v); full[p] = v ?? null; } Remote.push(full); this.changed(); },
-  /** Écrit et date seulement ce qui change ; une suppression laisse sa date au chemin supprimé */
+  update(base, obj) { const full = {}, dates = []; for (const [k, v] of Object.entries(obj)) { const p = base ? base + '/' + k : k; dates.push(...this.stamp(p, v)); full[p] = v ?? null; } Remote.push(full, dates); this.changed(); },
+  /** Écrit et date seulement ce qui change ; une suppression laisse sa date au chemin supprimé. Rend les chemins datés */
   stamp(p, v) {
-    if (p.startsWith('classes/demo')) return writeTree(this.data, p, v);
+    const t = []; if (p.startsWith('classes/demo')) { writeTree(this.data, p, v); return t; }
     const q = atomPath(p), now = Date.now(), a = atoms(clone(this.get(q)), q); writeTree(this.data, p, v); const b = atoms(this.get(q), q);
-    if (!Object.keys(b).length) { if (Object.keys(a).length) { for (const k of Object.keys(this.ts)) if (k.startsWith(q + '/')) delete this.ts[k]; this.ts[q] = now; } return; }
-    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) this.ts[k] = now;
+    if (!Object.keys(b).length) { if (Object.keys(a).length) { for (const k of Object.keys(this.ts)) if (k.startsWith(q + '/')) { delete this.ts[k]; t.push(k); } this.ts[q] = now; t.push(q); } return t; }
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) { this.ts[k] = now; t.push(k); }
+    return t;
   },
   /** Changements déjà datés, venus d'un autre appareil */
-  apply(u, ts) { for (const [p, v] of Object.entries(u)) writeTree(this.data, p, v); this.ts = ts; if (Object.keys(u).length) Remote.push(u); this.changed(); },
+  apply(u, ts) { for (const [p, v] of Object.entries(u)) writeTree(this.data, p, v); const old = this.ts; this.ts = ts; const d = [...new Set([...Object.keys(old), ...Object.keys(ts)])].filter(k => old[k] !== ts[k]); if (Object.keys(u).length || d.length) Remote.push(u, d); this.changed(); },
   push(p, v) { const id = uid(); this.set(p + '/' + id, v); return id; },
-  changed() { this.persist(); this.subs.forEach(f => f()); },
+  /** loin : le changement vient d'un autre appareil */
+  changed(loin) { this.persist(); this.subs.forEach(f => f(!!loin)); },
 };
 addEventListener('storage', e => { if (e.key === KEY) { DB.data = LS.get(KEY) || {}; DB.ts = LS.get(TS) || {}; DB.subs.forEach(f => f()); } });
 
@@ -111,6 +113,7 @@ function pairState(cid, key, all) {
   const ev = [...(all || passesOf(cid)).filter(p => pk(p.d, p.r) === key), ...ents(CL(cid).force?.[key]).map(f => ({ ...f, force: true }))].sort((a, b) => a.at - b.at);
   let stage = 0, streak = 0, val = 0; const after = {}, list = [];
   for (const e of ev) {
+    if (e.lb) { after[e.id] = val; list.push(e); continue; } // zone libre refaite par un binôme déjà sous contrat : ne change pas le contrat
     if (e.force) { stage = e.stage; streak = 0; continue; }
     if (e.stage !== stage) { stage = e.stage; streak = 0; }
     if (e.ok) { streak++; if (streak >= 2) { val = Math.max(val, stage); if (stage < 4) { stage++; streak = 0; } } }
@@ -134,8 +137,10 @@ const racesOf = cid => ents(CL(cid).races).sort((a, b) => a.at - b.at);
 /** Chaque binôme d'une course inversée vu comme une tentative. Arrivé avant le sifflet (s), il a au moins refait son plot de départ (b) */
 const raceRuns = (cid, lid) => racesOf(cid).filter(r => !lid || r.lid === lid).flatMap(r => Object.entries(r.l || {}).map(([k, x]) => ({ id: r.id + '/' + k, rid: r.id, lid: r.lid, at: r.at, d: x.d, r: x.r, ok: !!x.p, n: x.p && x.s ? x.b : null, p: x.p, stage: x.z || 0, cible: x.c ?? null, dur: r.dur || durOf(cid), nb: Object.keys(r.l).length })));
 const teams = (cid, lid) => groupsOf(cid, lid).flatMap(g => g.pairs.map(p => ({ g, m: p.m.filter(s => att(cid, lid, s) === 'P') })).filter(u => u.m.length > 1));
+/** Passage noté dans le kiosque « Passage évalué » ou par le professeur ; ceux des autres situations sont de l'entraînement. Avant la V18, la situation n'était pas notée */
+const evalue = p => !p.sit || p.sit === 'eval';
 /** Les trois premières courses du binôme dans la leçon, notées au plot ou en course inversée */
-const triesOf = (cid, lid, m, all = passesOf(cid)) => [...all.filter(p => p.lid === lid), ...raceRuns(cid, lid)].filter(p => p.dur === durOf(cid) && m.includes(p.d) && m.includes(p.r)).sort((a, b) => a.at - b.at).slice(0, 3);
+const triesOf = (cid, lid, m, all = passesOf(cid)) => [...all.filter(p => p.lid === lid && (evalue(p) || !CL(cid).lessons?.[lid]?.eval)), ...raceRuns(cid, lid)].filter(p => p.dur === durOf(cid) && m.includes(p.d) && m.includes(p.r)).sort((a, b) => a.at - b.at).slice(0, 3);
 /** Cible d'une équipe : ordre de la liste, sinon l'ordre inverse ; un trio a la moyenne de ses rotations */
 function cibG(cid, m) {
   const c = (a, b) => cible(cid, a, b) ?? cible(cid, b, a), v = (m.length === 2 ? [c(m[0], m[1])] : m.map((s, i) => c(s, m[(i + 1) % m.length]))).filter(x => x != null);
@@ -168,7 +173,7 @@ function bonusOf(cid, sid, lid) {
 
 function moteur(cid, sid, lid, all = passesOf(cid), states = {}) {
   let bestS = null, tried = false, L = all.filter(p => p.lid === lid && (p.d === sid || p.r === sid));
-  if (CL(cid).lessons?.[lid]?.eval) L = [...L, ...raceRuns(cid, lid).filter(p => p.d === sid || p.r === sid)].sort((a, b) => a.at - b.at).slice(0, 3); // leçon évaluée : trois tentatives
+  if (CL(cid).lessons?.[lid]?.eval) L = [...L.filter(evalue), ...raceRuns(cid, lid).filter(p => p.d === sid || p.r === sid)].sort((a, b) => a.at - b.at).slice(0, 3); // leçon évaluée : trois tentatives
   for (const p of L) {
     if (p.stage < 1) continue;
     const c = pCible(cid, p); if (p.n == null || c == null) continue;

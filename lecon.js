@@ -2,6 +2,7 @@
 /* CONTENU D'UNE LEÇON — pastilles à toucher : échauffement, zones travaillées, passage évalué.
    Données (par classe) :
    tap/<leçon>/<situation>/<élève> = 5 (vert foncé) … 1 (rouge)     gam/<leçon> = { at, dur, end }
+   kio/<leçon> = situation affichée dans le kiosque     runs/<leçon>/<zone>/<élève>/<id> = heure d'une course vue
    stops/<leçon>/<élève>/<id> = secondes     projet/<leçon>/<groupe> = plots ajoutés ou retirés au projet proposé
    races/<id> = { lid, at, base, dur, l: { <binôme>: { d, r, b, p, s, z, c } } }  (b = plot de départ, p = place, s = avant le sifflet, z = contrat, c = cible) */
 const ELTS = [['warm', 'Échauffement'], ['solo', 'Courses seul'], ['z1', 'Libre'], ['z2', 'Rétrécie'], ['z3', 'Signalée'], ['z4', 'Régulée']];
@@ -10,8 +11,6 @@ const ELTS = [['warm', 'Échauffement'], ['solo', 'Courses seul'], ['z1', 'Libre
 const eltsOf = l => [...ELTS.filter(([k]) => k === 'solo' ? l.c?.solo ?? l.num === 1 : l.c ? l.c[k] : ['warm', 'z1', 'z' + (l.ep || 2)].includes(k)), ...(l.eval ? [['eval', 'Passage évalué']] : [])];
 /** Zones travaillées dans la leçon (1 à 4), pour les illustrations du kiosque */
 const zonesOf = l => { const z = eltsOf(l).filter(([k]) => /^z\d/.test(k)).map(([k]) => +k[1]); return z.length ? z : [l.ep || 2]; };
-/** Les élèves peuvent-ils noter leurs courses seul dans le kiosque ? */
-const soloOn = l => !!l && !l.fini && eltsOf(l).some(([k]) => k === 'solo');
 const ELTI = { warm: '#B4530A', solo: 'var(--don)', z1: 'var(--rec)', z2: 'var(--rec)', z3: 'var(--rec)', z4: 'var(--rec)', eval: 'var(--c3)' };
 
 /* ---------- Échauffement ---------- */
@@ -40,6 +39,25 @@ A.tapN = d => { const v = tapOf(S.cid, S.lid, d.k, d.sid); DB.set(P(S.cid, `tap/
 A.tapAll = d => { const { cid, lid } = S, u = {}; presents(cid, lid).forEach(s => { if (!tapOf(cid, lid, d.k, s.id)) u[`tap/${lid}/${d.k}/${s.id}`] = 5; }); DB.update(P(cid), u); toast('Touchez maintenant ceux qui ne sont pas au vert foncé.'); };
 A.tapNo = d => { const { cid, lid } = S, o = clone(CL(cid).tap?.[lid]?.[d.k] || {}), f = v => DB.update(P(cid), Object.fromEntries(Object.keys(o).map(s => [`tap/${lid}/${d.k}/${s}`, v ? o[s] : null]))); f(0); toast('Couleurs effacées.', { undo: () => f(1) }); };
 
+/** Courses vues par le professeur : runs/<leçon>/<zone>/<élève>/<id> = heure. Un appui = une course */
+const runsOf = (cid, lid, k, sid) => Object.entries(CL(cid).runs?.[lid]?.[k]?.[sid] || {}).map(([id, at]) => ({ id, at, s: sid }));
+function runG(k) {
+  const { cid, lid } = S, st = presents(cid, lid); if (!st.length) return empty('Aucun élève présent. Faites l\'appel d\'abord.');
+  const R = st.map(s => ({ s, v: runsOf(cid, lid, k, s.id) })), x = R.flatMap(r => r.v).sort((a, b) => b.at - a.at)[0], no = R.filter(r => !r.v.length).length, tot = sum(R.map(r => r.v.length)), K = {};
+  for (const p of passesOf(cid)) if (p.lid === lid && (p.sit || 'z' + (p.ep || 1)) === k) for (const s of [p.d, p.r]) K[s] = (K[s] || 0) + 1;
+  return `<div class="stack"><p class="small der"><span class="grow">${x ? `Dernière course : ${nm(cid, x.s)}` : 'Touchez un prénom à chaque course que vous voyez.'}</span>${x ? `<button class="btn sm" data-a="runNo" data-k="${k}" data-sid="${x.s}" data-id="${x.id}">Retirer</button>` : ''}</p>
+  <div class="tapg rung">${R.map(({ s, v }) => `<button class="${v.length ? 'on' : ''}" data-a="runN" data-k="${k}" data-sid="${s.id}"><b>${esc(sname(s))}</b><span>${K[s.id] ? `${K[s.id]} au kiosque` : v.length ? 'vue' + (v.length > 1 ? 's' : '') : 'Pas encore'}</span><em class="num">${v.length}</em></button>`).join('')}</div>
+  <p class="small muted">${tot ? `${pl(tot, 'course')} en tout, ${fr(tot / st.length)} par élève${no ? `, ${pl(no, 'élève')} sans course` : ''}. ` : ''}« Au kiosque » : relais notés par les élèves eux-mêmes.</p></div>`;
+}
+A.runN = d => { DB.push(P(S.cid, `runs/${S.lid}/${d.k}/${d.sid}`), Date.now()); beep(520, .07); };
+A.runNo = d => DB.set(P(S.cid, `runs/${S.lid}/${d.k}/${d.sid}/${d.id}`), null);
+A.tmode = d => { S.tm = d.val; keepS(); render(); };
+/** Échauffement côté élèves : la consigne en grand, le chrono des gammes, aucune saisie */
+function kioWarm(cid, lid, k) {
+  const L = WARM.filter(w => k === 'warm' || 'w-' + w[0] === k), un = L.length === 1, g = gamOf(cid, lid);
+  return `${un ? '' : '<h1>Échauffement</h1>'}<div class="${un ? 'stack' : 'grid g2'}">${L.map(([id, t, sub, how, mat]) => `<section class="card ${un ? 'kw' : ''}"><h2>${t}</h2><p class="muted">${sub}</p>${id === 'gam' && gamRun(g) ? `<b class="clkb num" data-clk>${mmss(gamEl(g))}</b>` : ''}<p class="${un ? 'lead' : ''}">${how}</p><p><b>Matériel :</b> ${mat}</p></section>`).join('')}</div>`;
+}
+
 /** Dernier arrêt noté : celui qu'on vient de toucher, sinon le plus tardif */
 function gamLast(cid, lid) { const L = Object.entries(CL(cid).stops?.[lid] || {}).flatMap(([s, o]) => Object.entries(o).map(([i, t]) => ({ s, i, t }))); return L.find(x => x.i === S.gl) || L.sort((a, b) => b.t - a.t)[0]; }
 function gamH() {
@@ -56,7 +74,7 @@ A.gamNo = async () => { const { cid, lid } = S, b = clone(CL(cid).stops?.[lid] |
 A.gamStop = d => { const { cid, lid } = S, g = gamOf(cid, lid); if (!g) return toast('Lancez d\'abord le chrono.'); S.gl = DB.push(P(cid, `stops/${lid}/${d.sid}`), Math.max(1, Math.round(gamEl(g)))); keepS(); beep(520, .07); };
 A.gamBack = () => { const { cid, lid } = S, L = gamLast(cid, lid); if (!L) return; S.gl = null; DB.set(P(cid, `stops/${lid}/${L.s}/${L.i}`), null); };
 let gamWas = false;
-setInterval(() => { const e = $('[data-clk]'); if (!e) { gamWas = false; return; } const g = gamOf(S.cid, S.lid); if (gamRun(g)) { gamWas = true; e.textContent = mmss(gamEl(g)); } else if (gamWas) { gamWas = false; whistle(); awake(false); render(); } }, 250);
+setInterval(() => { const e = $('[data-clk]'); if (!e) { gamWas = false; return; } const { cid, lid } = ctx(), g = gamOf(cid, lid); if (gamRun(g)) { gamWas = true; e.textContent = mmss(gamEl(g)); } else if (gamWas) { gamWas = false; whistle(); awake(false); render(); } }, 250);
 
 /** Volet qui s'ouvre au toucher ; il reste ouvert quand l'écran se met à jour */
 const vol = (k, t, sub, body, tag = '') => { const o = S.vo === k; return `<section class="card vol ${o ? 'open' : ''}"><button class="vsum" data-a="vol" data-k="${k}" aria-expanded="${o}"><span class="grow"><b>${t}</b><span class="small muted">${sub}</span></span>${tag}<i class="chev" aria-hidden="true"></i></button>${o ? `<div class="volb">${body()}</div>` : ''}</section>`; };
@@ -64,7 +82,7 @@ A.vol = (d, el) => { const y = el.getBoundingClientRect().top; S.vo = S.vo === d
 const pct5 = (cid, lid, k) => { const v = presents(cid, lid).map(s => tapOf(cid, lid, k, s.id)).filter(Boolean); return v.length ? `<span class="pill ${v.filter(x => x > 3).length / v.length >= .75 ? 'ok' : 'warn'}">${v.filter(x => x > 3).length} sur ${v.length} en vert</span>` : ''; };
 function warmTab() {
   const { cid, lid } = S, g = gamOf(cid, lid), P0 = presents(cid, lid);
-  return `<section class="sec"><p>Choisissez une situation, puis touchez les prénoms.</p>${WARM.map(([k, t, sub, how, mat]) => vol('w-' + k, t, sub, () => `<div class="two cons"><p><b>Consigne :</b> ${how}</p><p><b>Matériel :</b> ${mat}</p></div>${k === 'gam' ? gamH() : tapG(k, WT)}`, k === 'gam' ? (g ? `<span class="pill ${gamRun(g) ? 'warn' : 'ok'}">${gamRun(g) ? 'En cours' : `${P0.filter(s => !stopsOf(cid, lid, s.id).length).length} sur ${P0.length} sans arrêt`}</span>` : '') : pct5(cid, lid, k))).join('')}</section>
+  return `${kioBar(echauf(sitNow(cid, lid)) ? sitNow(cid, lid) : 'warm')}<section class="sec"><p>Choisissez une situation, puis touchez les prénoms.</p>${WARM.map(([k, t, sub, how, mat]) => vol('w-' + k, t, sub, () => `<div class="two cons"><p><b>Consigne :</b> ${how}</p><p><b>Matériel :</b> ${mat}</p></div>${sitNow(cid, lid) === 'w-' + k ? '<p class="small"><span class="pill ok">Consigne choisie pour le kiosque</span></p>' : `<div class="row"><button class="btn sm" data-a="sit" data-k="w-${k}">Montrer cette consigne dans le kiosque</button></div>`}${k === 'gam' ? gamH() : tapG(k, WT)}`, k === 'gam' ? (g ? `<span class="pill ${gamRun(g) ? 'warn' : 'ok'}">${gamRun(g) ? 'En cours' : `${P0.filter(s => !stopsOf(cid, lid, s.id).length).length} sur ${P0.length} sans arrêt`}</span>` : '') : pct5(cid, lid, k))).join('')}</section>
   <p class="small muted">Ces observations remplissent le critère « Échauffement » de l'investissement (1 point). Dans Évaluation, ce que vous saisissez avec « Observer » passe toujours avant.</p>`;
 }
 
@@ -76,11 +94,11 @@ const ORGA = [
   { s: 'Les mêmes lattes, une tablette de profil', m: ['1 témoin par binôme', 'Plots 15 à 28, tous les ', 'Ligne de départ du donneur à 0 m', 'Les 2 lattes du contrat de chaque binôme', '1 tablette de profil, à hauteur des lattes, à 8 ou 10 m du couloir'] }];
 const QUI = ['<b>Donneur :</b> sur la ligne, départ arrêté', '<b>Receveur :</b> de profil, là où il choisit de partir', '<b>Chronomètre et organisateur :</b> après les plots, donne le départ et siffle la fin', '<b>Juge et observateur :</b> de profil, au milieu de la zone', '<b>Binôme suivant :</b> prêt derrière la ligne. Retour en marchant, hors des couloirs'];
 function zoneTab(i) {
-  const { cid, lid } = S, z = EPS4[i], o = ORGA[i], k = 'z' + (i + 1), l = CL(cid).lessons[lid], cur = i === 0 || (l.ep || 2) === i + 1, G = groupsOf(cid, lid), sp = fr(spacing(durOf(cid)), 2);
-  return `<section class="card"><h2>${z.n}</h2><p class="lead">${z.cue}</p><div class="pas"><p><b>But :</b> ${z.but}</p><p><b>Réussite :</b> ${z.crit}</p><p><b>Juge :</b> ${z.juge}</p><p><b>Pour aider :</b> ${z.zoom}</p></div>
-  <div class="row">${i ? cur ? '<span class="pill ok">Zone affichée dans le kiosque</span>' : `<button class="btn" data-a="lessonEp" data-val="${i + 1}">Afficher cette zone dans le kiosque</button>` : ''}<button class="btn ${G.length ? 'pri' : ''}" data-a="${G.length ? 'lock' : 'lt'}" data-t="app">${G.length ? 'Passer en kiosque élève' : 'Former les groupes'}</button></div></section>
-  ${vol('o-' + k, 'Organisation matérielle', o.s, () => `${illu(i + 1)}<div class="two"><div><h3>Le matériel</h3><ul>${o.m.map(t => `<li>${t.startsWith('Plots') ? t + sp + ' m' : t}</li>`).join('')}</ul></div><div><h3>Qui est où</h3><ul>${QUI.map(t => `<li>${t}</li>`).join('')}</ul></div></div><div class="row"><button class="btn sm" data-a="nav" data-v="class" data-tab="inst">Voir toute l'installation</button></div>`)}
-  ${vol('t-' + k, 'Observer les élèves', 'Touchez les prénoms, du vert foncé au rouge', () => tapG(k, ZT, '<p class="small muted">Pour votre suivi : ces couleurs ne comptent pas dans la note.</p>'), pct5(cid, lid, k))}`;
+  const { cid, lid } = S, z = EPS4[i], o = ORGA[i], k = 'z' + (i + 1), G = groupsOf(cid, lid), sp = fr(spacing(durOf(cid)), 2);
+  return `${G.length ? kioBar(k) : ''}${vol('t-' + k, 'Observer les élèves', 'Comptez les courses, notez la réussite', () => `${seg(S.tm || 'c', [['c', 'Compter les courses'], ['n', 'Noter la réussite']], 'tmode')}${S.tm === 'n' ? tapG(k, ZT, '<p class="small muted">Pour votre suivi : ces couleurs ne comptent pas dans la note.</p>') : runG(k)}`, (n => n ? `<span class="pill">${pl(n, 'course')}</span>` : '')(sum(presents(cid, lid).map(s => runsOf(cid, lid, k, s.id).length))) + pct5(cid, lid, k))}
+  <section class="card"><h2>${z.n}</h2><p class="lead">${z.cue}</p><div class="pas"><p><b>But :</b> ${z.but}</p><p><b>Réussite :</b> ${z.crit}</p><p><b>Juge :</b> ${z.juge}</p><p><b>Pour aider :</b> ${z.zoom}</p></div>
+  ${G.length ? '' : '<div class="row"><button class="btn" data-a="lt" data-t="app">Former les groupes</button></div>'}</section>
+  ${vol('o-' + k, 'Organisation matérielle', o.s, () => `${illu(i + 1)}<div class="two"><div><h3>Le matériel</h3><ul>${o.m.map(t => `<li>${t.startsWith('Plots') ? t + sp + ' m' : t}</li>`).join('')}</ul></div><div><h3>Qui est où</h3><ul>${QUI.map(t => `<li>${t}</li>`).join('')}</ul></div></div><div class="row"><button class="btn sm" data-a="nav" data-v="class" data-tab="inst">Voir toute l'installation</button></div>`)}`;
 }
 
 /* ---------- Passage évalué : trois tentatives, trois dimensions ---------- */
@@ -138,7 +156,7 @@ function evalTab() {
   const { cid, lid } = S, U = teamsOf(cid, lid), n = racesOf(cid).filter(r => r.lid === lid).length;
   if (!U.length) return `${empty('Formez d\'abord les groupes : les passages évalués se font par binôme.')}<div class="row"><button class="btn pri" data-a="lt" data-t="app">Former les groupes</button></div>`;
   const G = projOf(cid, lid), D = duels(cid, lid), tete = tetes(D), bat = U.filter(u => u.gain > 0).length, faits = sum(U.map(u => u.T.length));
-  return `<section class="kpis">${kpi(`${bat} sur ${U.length}`, 'records battus')}${kpi(`${G.filter(g => g.ok).length} sur ${G.length}`, 'projets de groupe tenus')}<div class="kpi kn"><b>${tete.length ? tete.length > 2 ? `${tete.length} binômes à égalité` : tete.map(x => duoN(cid, x)).join('<br>') : '–'}</b><span>${tete.length ? `en tête des courses, ${pl(tete[0].bat, 'binôme battu', 'binômes battus')}` : 'binôme en tête des courses'}</span></div></section>
+  return `${kioBar('eval')}<section class="kpis">${kpi(`${bat} sur ${U.length}`, 'records battus')}${kpi(`${G.filter(g => g.ok).length} sur ${G.length}`, 'projets de groupe tenus')}<div class="kpi kn"><b>${tete.length ? tete.length > 2 ? `${tete.length} binômes à égalité` : tete.map(x => duoN(cid, x)).join('<br>') : '–'}</b><span>${tete.length ? `en tête des courses, ${pl(tete[0].bat, 'binôme battu', 'binômes battus')}` : 'binôme en tête des courses'}</span></div></section>
   <section class="sec">${vol('e-rec', 'Trois tentatives', 'Battre son record', () => triesH(cid, lid, U), `<span class="pill">${faits} sur ${3 * U.length} notées</span>`)}
   ${vol('e-proj', 'Projet de groupe', 'Tenir le projet, 1 point bonus', () => projH(cid, lid, G), '')}
   ${vol('e-inv', 'Courses inversées', 'Gagner sa course, 1 point bonus', () => invH(cid, lid, U), n ? `<span class="pill">${pl(n, 'course')}</span>` : '')}
@@ -180,17 +198,15 @@ function evalStu(cid, sid) {
 }
 const bonP = b => `${b.proj ? '<span class="pill ok">Projet de groupe tenu, +1</span>' : ''}${b.race ? '<span class="pill ok">En tête des courses, +1</span>' : ''}`;
 
-/* ---------- Courses seul : une situation de la leçon, ouverte aux élèves tant que le professeur ne l'a pas fermée ---------- */
+/* ---------- Courses seul : une situation de la leçon. Les élèves ne notent que si son kiosque est affiché ---------- */
 const soloMiss = (cid, lid) => presents(cid, lid).filter(s => best(cid, s.id, 'arrete') == null || best(cid, s.id, 'lance') == null);
 const missT = m => `${pl(m.length, 'élève')} sans cible complète : ${m.slice(0, 12).map(s => esc(sname(s))).join(', ')}${m.length > 12 ? '…' : ''}`;
 function soloTab() {
   const { cid, lid } = S, l = CL(cid).lessons[lid], st = presents(cid, lid), m = soloMiss(cid, lid); if (!st.length) return empty('Aucun élève présent. Faites l\'appel d\'abord.');
-  return `<section class="sec"><h2>Courses seul</h2><p>${durOf(cid) / 2} secondes à fond, départ arrêté puis départ lancé. On note le dernier plot atteint, et le meilleur essai compte.</p>
-  <div class="note ${l.fini ? 'warn' : ''} row"><span class="grow"><b>${l.fini ? 'Saisie fermée aux élèves.' : 'Saisie ouverte aux élèves.'}</b> ${l.fini ? 'Vous seul pouvez changer les résultats.' : 'Dans le kiosque, ils notent leurs plots. Fermez quand les courses sont finies.'}</span><button class="btn ${l.fini ? '' : 'dark'}" data-a="soloK">${l.fini ? 'Rouvrir la saisie' : 'Fermer la saisie'}</button></div>
+  return `${kioBar('solo')}<section class="sec"><h2>Courses seul</h2><p>${durOf(cid) / 2} secondes à fond, départ arrêté puis départ lancé. On note le dernier plot atteint, et le meilleur essai compte.</p>
   ${chronoBtns(cid)}<p class="small">${m.length ? missT(m) : 'Tous les présents ont leurs deux courses.'}</p>${perfList(cid, st.map(s => s.id))}</section>
   ${durOf(cid) === L1.dur ? `<section class="stack">${['arrete', 'lance'].map(k => vol('s-' + k, DEP[k].t, DEP[k].s, () => l1Body(k, `<div class="row"><button class="btn sm vbt" data-a="videoL1" data-k="${k}"><i aria-hidden="true"></i>Vidéo</button></div>`))).join('')}</section>` : ''}`;
 }
-A.soloK = () => { const p = P(S.cid, `lessons/${S.lid}/fini`), v = !CL(S.cid).lessons[S.lid].fini; DB.set(p, v || null); toast(v ? 'Saisie fermée : l\'onglet « Courses seul » disparaît du kiosque.' : 'Saisie ouverte dans le kiosque.'); };
 
 /* ---------- Pastilles et création ---------- */
 const elt = (l, t) => t !== 'app' && eltsOf(l).some(([k]) => k === t) ? t : 'app';
@@ -198,7 +214,7 @@ function eltNav(l) { const t = elt(l, S.lt); return `<nav class="chips elts" ari
 A.lt = d => go('lesson', { lt: d.t });
 const eltBox = on => `<fieldset class="cks"><legend class="small">Contenu de la leçon</legend>${[...ELTS, ['eval', 'Passage évalué']].map(([k, n]) => `<label><input type="checkbox" name="${k}" ${on.includes(k) ? 'checked' : ''}><i style="background:${ELTI[k]}"></i>${n}</label>`).join('')}</fieldset>`;
 const eltRd = (f, ep) => { const c = {}; ELTS.forEach(([k]) => { if (f[k]) c[k] = true; }); if (!Object.keys(c).length) c.vide = true; c.solo = !!f.solo; const z = [2, 3, 4].filter(i => c['z' + i]); return { c, ep: z.includes(ep) ? ep : z.length ? z.at(-1) : ep || 2, eval: f.eval ? true : null }; };
-A.eltEd = () => { const { cid, lid } = S, l = CL(cid).lessons[lid]; modal(`<h2>Contenu de la leçon ${l.num}</h2><form id="elf" class="stack"><div class="fg"><label class="f"><span>Numéro</span><input name="num" type="number" min="1" value="${l.num}"></label><label class="f"><span>Date</span><input name="date" type="date" value="${l.date}"></label></div>${eltBox(eltsOf(l).map(x => x[0]))}<p class="small muted">Décocher une case cache le volet, sans effacer ce que vous avez noté. Avec « Passage évalué », la note de cette leçon devient la note de l'élève.</p><div class="row end"><button type="button" class="btn" data-close>Annuler</button><button class="btn pri">Enregistrer</button></div></form>`, (x, close) => { $('#elf', x).addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); const f = Object.fromEntries(new FormData(e.target)), { num, date, createdAt } = l, v = eltRd(f, l.ep); DB.set(P(cid, 'lessons/' + lid), { num: +f.num || num, date: f.date || date, createdAt, ep: v.ep, c: v.c, ...(v.eval && { eval: true }), ...(l.fini && v.c.solo && { fini: true }) }); close(); }); }, true); };
+A.eltEd = () => { const { cid, lid } = S, l = CL(cid).lessons[lid]; modal(`<h2>Contenu de la leçon ${l.num}</h2><form id="elf" class="stack"><div class="fg"><label class="f"><span>Numéro</span><input name="num" type="number" min="1" value="${l.num}"></label><label class="f"><span>Date</span><input name="date" type="date" value="${l.date}"></label></div>${eltBox(eltsOf(l).map(x => x[0]))}<p class="small muted">Décocher une case cache le volet, sans effacer ce que vous avez noté. Avec « Passage évalué », la note de cette leçon devient la note de l'élève.</p><div class="row end"><button type="button" class="btn" data-close>Annuler</button><button class="btn pri">Enregistrer</button></div></form>`, (x, close) => { $('#elf', x).addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); const f = Object.fromEntries(new FormData(e.target)), { num, date, createdAt } = l, v = eltRd(f, l.ep); DB.set(P(cid, 'lessons/' + lid), { num: +f.num || num, date: f.date || date, createdAt, ep: v.ep, c: v.c, ...(v.eval && { eval: true }) }); close(); }); }, true); };
 /** Résumé d'une leçon sur sa carte */
 function sumL(cid, l, all) {
   const st = presents(cid, l.id), ps = all.filter(p => p.lid === l.id), w = st.map(s => warmAuto(cid, l.id, s.id)).filter(x => x != null), R = l.eval ? teamsOf(cid, l.id).filter(u => u.gain > 0).length : 0;
