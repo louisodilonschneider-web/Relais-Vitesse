@@ -51,9 +51,8 @@ const QUEST = {
   i: ['pInv', INV, ['Je fais tout l\'échauffement sérieusement.', 'Mon groupe travaille sans attendre le professeur.', 'Je cours beaucoup de passages.', 'Nos passages s\'enchaînent sans temps mort.']] };
 
 const RT = { d: ['Donneur', 'var(--don)'], r: ['Receveur', 'var(--rec)'], j: ['Juge', 'var(--jug)'], c: ['Chronomètre', '#7A4A00'], o: ['Observateur', 'var(--jug)'], g: ['Organisateur', '#7A4A00'] }, rolT = k => `<span class="rts">${[...k].map(c => `<b class="rt" style="background:${RT[c][1]}">${RT[c][0]}</b>`).join('')}</span>`;
-let EK = {}; // dans le kiosque, l'estimation ne reste pas pour l'élève suivant
 let EP = LS.get('relaisV.eleve') || {};
-const eD = () => S.k ? EK : EP, eSave = () => { if (!S.k) LS.set('relaisV.eleve', EP); render(); };
+const eD = () => EP, eSave = () => { LS.set('relaisV.eleve', EP); render(); };
 /** Mêmes règles que la note de l'enseignant : moteur() et noteOf() dans core.js */
 function estPerf(d) {
   if (d.c === 0) return { s: 0, cible: d.a && d.b ? d.a + d.b : null };
@@ -69,7 +68,7 @@ function estAll(d) {
 A.eset = x => { const d = eD(), v = +x.val; if (x.g) { d[x.g] = d[x.g] || {}; d[x.g][x.k] = d[x.g][x.k] === v ? undefined : v; } else d[x.k] = d[x.k] === v ? undefined : v; eSave(); };
 A.epl = x => A.eset({ k: x.k, val: x.n });
 A.eopen = x => { const d = eD(); d.o = d.o === x.g ? null : x.g; eSave(); };
-A.eclear = async () => { if (!await ask('Tout effacer ?', 'Tes réponses seront effacées de cet appareil.', 'Effacer')) return; if (S.k) EK = {}; else EP = {}; eSave(); };
+A.eclear = async () => { if (!await ask('Tout effacer ?', 'Tes réponses seront effacées de cet appareil.', 'Effacer')) return; EP = {}; eSave(); };
 A.eprint = () => print();
 A.etab = d => go('eleve', { et: d.t });
 A.videoEleves = () => playVid('Le relais vitesse en vidéo', VIDEO_ELEVES.src, VIDEO_ELEVES.poster, VIDEO_ELEVES.vtt);
@@ -102,13 +101,13 @@ function eNote() {
     <h3>2. La zone la plus courte réussie 2 fois d'affilée</h3><div class="chips">${[0, 1, 2, 3, 4].map(c => `<button class="chip ${d.c === c ? 'sel' : ''}" aria-pressed="${d.c === c}" data-a="eset" data-k="c" data-val="${c}">${c ? `${CT[c].n} ${CT[c].m} m` : 'Pas encore'}</button>`).join('')}</div>
     ${d.c === 0 ? '' : `<h3>3. Votre meilleur relais dans cette zone</h3><p class="small muted">Plots en plus ou en moins par rapport à votre cible${p?.cible ? ` (plot ${p.cible})` : ''} :</p><div class="chips">${gapB.map(([v, l]) => `<button class="chip ${d.e === v ? 'sel' : ''}" aria-pressed="${d.e === v}" data-a="eset" data-k="e" data-val="${v}">${l}${p?.cible ? ` · plot ${p.cible + v}${v === -2 ? ' ou avant' : v === 1 ? ' ou après' : ''}` : ''}</button>`).join('')}</div>`}${better}`;
   const box = (g, i) => `<section class="crit c${i} ${d.o === g ? 'open' : ''}"><button class="crith" data-a="eopen" data-g="${g}" aria-expanded="${d.o === g}"><span class="grow"><b>${N[g]}</b><span class="small">${pts[g][2] != null || sum1[g] !== 'À compléter' ? sum1[g] : DESC[g]}</span></span><span class="pts"><b>${pts[g][2] == null ? '–' : fr(pts[g][2])}</b> / ${w[pts[g][1]]}</span><span class="chev" aria-hidden="true"></span></button>${d.o === g ? `<div class="critb">${g === 'p' ? perf : ask3(g)}</div>` : ''}</section>`;
-  return `<section class="np sec"><h2>Estimer ma note</h2><p>Touche une case et réponds franchement : ta note se calcule au fur et à mesure. ${S.k ? 'Rien n\'est gardé sur cette tablette.' : 'Tes réponses restent sur cet appareil, elles ne sont envoyées à personne.'}</p></section>
+  return `<section class="np sec"><h2>Estimer ma note</h2><p>Touche une case et réponds franchement : ta note se calcule au fur et à mesure. Tes réponses restent sur cet appareil, elles ne sont envoyées à personne.</p></section>
   <div class="est"><div class="stack np">${['p', 'm', 's', 'i'].map(box).join('')}<details class="card"><summary>Le barème de la performance</summary>${bareme(w, p?.s != null && d.c ? [d.c, gapIdx(d.e)] : null)}<p class="small muted">Écart à votre cible, en plots. Non vaut 0, Parfois la moitié, Oui la totalité pour les autres critères.</p></details></div>
   <section class="card tot"><p class="po">Prénom : ………………………… Classe : ………… Date : …………</p><h2>Ma note estimée</h2>${R.parts.map(([g, k, v], i) => `<div class="q l${i}"><span><b>${N[g]}</b><br><span class="small">${sum1[g]}</span></span><span class="num"><b>${v == null ? '–' : fr(v)}</b> / ${w[k]}</span></div>`).join('')}<div class="totb" aria-live="polite"><span>Note estimée</span><b>${fr(R.tot)}</b><span>/ 20</span></div><p class="small muted">${R.full ? '' : 'Une case vide compte 0. '}C'est une estimation : ta note officielle est donnée par ton professeur. En leçon évaluée, deux points bonus sont possibles : projet de groupe tenu, et binôme qui bat le plus de binômes en course inversée.</p><p class="po">Mon prochain objectif : …………………………………………………………………………………</p><div class="row np"><button class="btn" data-a="eclear">Tout effacer</button><button class="btn pri" data-a="eprint">Imprimer ma page</button></div></section></div>
-  <section class="two doors np lk"><button class="card ccard door" data-a="etab" data-t="roles"><span class="nm">Les rôles</span><span>Coureurs, chronomètre, juge, observateur, organisateur : qui fait quoi et où se placer.</span></button>${S.k ? '' : `<button class="card ccard door" data-a="etab" data-t="seq"><span class="nm">La séquence</span><span>Le but, ta cible, les zones et les quatre étapes en images.</span></button>`}<button class="card ccard door" data-a="etab" data-t="l1"><span class="nm">Leçon 1</span><span>Départ arrêté, départ lancé, relais : qui est où et quel matériel.</span></button></section>`;
+  <section class="two doors np lk"><button class="card ccard door" data-a="etab" data-t="roles"><span class="nm">Les rôles</span><span>Coureurs, chronomètre, juge, observateur, organisateur : qui fait quoi et où se placer.</span></button><button class="card ccard door" data-a="etab" data-t="seq"><span class="nm">La séquence</span><span>Le but, ta cible, les zones et les quatre étapes en images.</span></button><button class="card ccard door" data-a="etab" data-t="l1"><span class="nm">Leçon 1</span><span>Départ arrêté, départ lancé, relais : qui est où et quel matériel.</span></button></section>`;
 }
-/* En kiosque : ni la vidéo de présentation ni la séquence (choix de Louis, 2 janvier 2027) */
-V.eleve = () => { const t = S.k && S.et === 'seq' ? 'note' : S.et; return { t: t === 'roles' ? 'Les rôles' : t === 'seq' ? 'La séquence' : t === 'l1' ? 'Leçon 1' : 'Espace élèves', s: 'Relais vitesse', r: '', b: t === 'roles' ? eRoles() : t === 'seq' ? eSeq() : t === 'l1' ? eL1() : `${S.k ? '' : `<section class="np">${vidH()}</section>`}${eNote()}` }; };
+/* Jamais ouvert en kiosque : la tablette n'y montre que les groupes et les illustrations (choix de Louis, 2 janvier 2027) */
+V.eleve = () => { const t = S.et; return { t: t === 'roles' ? 'Les rôles' : t === 'seq' ? 'La séquence' : t === 'l1' ? 'Leçon 1' : 'Espace élèves', s: 'Relais vitesse', r: '', b: t === 'roles' ? eRoles() : t === 'seq' ? eSeq() : t === 'l1' ? eL1() : `<section class="np">${vidH()}</section>${eNote()}` }; };
 
 /* ---------- Adresse directe de l'espace élèves ---------- */
 function hashGo() { if (location.hash === '#eleves' && !S.k) { S.v = 'eleve'; S.et = 'note'; } }

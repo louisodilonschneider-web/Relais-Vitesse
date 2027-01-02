@@ -5,7 +5,7 @@ let S = LS.get(VK) || { v: 'home' };      // S.k = { cid, lid } quand l'appareil
 let D = LS.get('relaisV.draft') || {};    // saisie de relais en cours, par groupe
 const A = {}, CH = {}, V = {};
 const keepS = () => LS.set(VK, S), keepD = () => LS.set('relaisV.draft', D);
-function go(v, p = {}) { if (v !== 'eleve' && location.hash) history.replaceState(null, '', location.pathname + location.search); if (v === 'khome') EK = {}; S = { ...S, ...p, v, sel: null, edit: false }; keepS(); render(); scrollTo(0, 0); }
+function go(v, p = {}) { if (v !== 'eleve' && location.hash) history.replaceState(null, '', location.pathname + location.search); S = { ...S, ...p, v, sel: null, edit: false }; keepS(); render(); scrollTo(0, 0); }
 
 /* ---------- Composants ---------- */
 const typo = h => h.replace(/ (?=[:;!?»](?:[\s<]|$))/g, '\u00a0').replace(/« /g, '«\u00a0'); // espaces insécables
@@ -30,7 +30,7 @@ function plotGrid(a, b, cur, act, cib, x = '') { let h = ''; for (let i = a; i <
 
 /* ---------- Rendu ---------- */
 function render() {
-  let v = V[S.v] ? S.v : 'home', out; if (S.k && !['khome', 'group', 'eleve'].includes(v)) v = S.v = 'khome';
+  let v = V[S.v] ? S.v : 'home', out; if (S.k && !['khome', 'group'].includes(v)) v = S.v = 'khome';
   const open = isProf(); if (!S.k && !open && !LIBRES.includes(v)) v = 'accueil'; if (!S.k && open && v === 'accueil') v = S.v = 'home';
   const f = document.activeElement?.id, a = document.activeElement?.selectionStart, sc = $('.tabs')?.scrollLeft || 0;
   try { out = V[v]() || V[open ? 'home' : 'accueil'](); } catch (e) { console.error(e); out = { t: 'Erreur', b: `<div class="card"><h2>Cet écran n'a pas pu s'afficher</h2><p class="muted">${esc(e.message)}</p><button class="btn" data-a="nav" data-v="home">Revenir à l'accueil</button></div>` }; }
@@ -173,7 +173,7 @@ V.perfs = () => ({ t: 'Courses seul', s: `${durOf(S.cid) / 2} s, dernier plot at
 /* ================= GROUPE (enseignant et kiosque) ================= */
 const ctx = () => S.k || S;
 V.khome = () => { const { cid, lid } = S.k, l = CL(cid).lessons?.[lid], G = groupsOf(cid, lid); if (!l) { return { t: 'Kiosque élève', b: empty('Cette leçon n\'existe plus. Appelez votre professeur.') }; }
-  return { t: 'Kiosque élève', s: `${esc(CL(cid).info.name)} · ${lessonT(l)}`, b: `<h1>Touchez votre groupe</h1>${G.length ? `<div class="ktiles">${G.map(g => `<button class="kt" style="background:${hex(g.color)};color:${inkOn(g.color)};${g.color === 'Blanc' ? 'outline:2px solid var(--ink)' : ''}" data-a="openG" data-gid="${g.id}"><b>${esc(g.name)}</b><span>${gMembers(g).map(s => nm(cid, s)).join(', ')}</span></button>`).join('')}</div>` : empty('Les groupes ne sont pas encore formés. Demandez à votre professeur.')}<div class="row"><button class="btn" data-a="nav" data-v="eleve" data-et="note">Estimer ma note</button></div>` }; };
+  return { t: 'Kiosque élève', s: `${esc(CL(cid).info.name)} · ${lessonT(l)}`, b: `<h1>Touchez votre groupe</h1>${G.length ? `<div class="ktiles">${G.map(g => `<button class="kt" style="background:${hex(g.color)};color:${inkOn(g.color)};${g.color === 'Blanc' ? 'outline:2px solid var(--ink)' : ''}" data-a="openG" data-gid="${g.id}"><b>${esc(g.name)}</b><span>${gMembers(g).map(s => nm(cid, s)).join(', ')}</span></button>`).join('')}</div>` : empty('Les groupes ne sont pas encore formés. Demandez à votre professeur.')}${G.length ? `<section class="sec"><h2>Sur la piste aujourd'hui</h2><div class="grid g2">${zonesOf(l).map(n => `<div class="card"><h3>${EPS4[n - 1].n}</h3>${illu(n)}</div>`).join('')}</div></section>` : ''}` }; };
 V.group = () => {
   const { cid, lid } = ctx(), g = groupsOf(cid, lid).find(x => x.id === S.gid); if (!g) return S.k ? V.khome() : V.lesson(); const t = S.gt || 'relay', here = gMembers(g).filter(s => att(cid, lid, s) !== 'A');
   const body = t === 'solo' ? `<div class="note">Cours ${durOf(cid) / 2} secondes à fond. Au coup de sifflet, on note le <b>dernier plot atteint</b>. Une course départ arrêté, une course départ lancé.</div>${chronoBtns(cid)}${perfList(cid, here.filter(s => att(cid, lid, s) === 'P'))}`

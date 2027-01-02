@@ -7,6 +7,8 @@
 const ELTS = [['warm', 'Échauffement'], ['z1', 'Libre'], ['z2', 'Rétrécie'], ['z3', 'Signalée'], ['z4', 'Régulée']];
 /** Éléments de la leçon. Les leçons créées avant la V12 n'ont pas de liste : on la déduit de la zone travaillée. */
 const eltsOf = l => [...ELTS.filter(([k]) => l.c ? l.c[k] : ['warm', 'z1', 'z' + (l.ep || 2)].includes(k)), ...(l.eval ? [['eval', 'Passage évalué']] : [])];
+/** Zones travaillées dans la leçon (1 à 4), pour les illustrations du kiosque */
+const zonesOf = l => { const z = eltsOf(l).filter(([k]) => /^z\d/.test(k)).map(([k]) => +k[1]); return z.length ? z : [l.ep || 2]; };
 const ELTI = { warm: '#B4530A', z1: 'var(--rec)', z2: 'var(--rec)', z3: 'var(--rec)', z4: 'var(--rec)', eval: 'var(--c3)' };
 
 /* ---------- Échauffement ---------- */
