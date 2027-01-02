@@ -1,7 +1,7 @@
 'use strict';
 /* RELAIS VITESSE — noyau : utilitaires, stockage, règles de l'article, calculs.
    Aucune donnée d'élève dans ce dossier : tout vit dans le navigateur de l'appareil. */
-const VERSION = 'V14 · 2 janvier 2027';
+const VERSION = 'V15 · 2 janvier 2027';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -129,14 +129,52 @@ const epOf = (cid, lid, key, stage) => stage === 0 ? 1 : CL(cid).ep?.[key] || CL
 const gapIdx = e => e <= -2 ? 0 : e === -1 ? 1 : e === 0 ? 2 : 3;
 const cellLv = s => s === 0 ? 1 : s <= 2 ? 2 : s <= 4 ? 3 : 4;
 const cellPts = s => [1, 2, 3, 4.5, 5.5, 7, 8][s] * 1.25; // sur 10 ; points ronds quand la performance compte 8
+/* ---------- Passages évalués : trois tentatives qui nourrissent record, projet de groupe et course inversée ---------- */
+const racesOf = cid => ents(CL(cid).races).sort((a, b) => a.at - b.at);
+/** Chaque binôme d'une course inversée vu comme une tentative. Arrivé avant le sifflet (s), il a au moins refait son plot de départ (b) */
+const raceRuns = (cid, lid) => racesOf(cid).filter(r => !lid || r.lid === lid).flatMap(r => Object.entries(r.l || {}).map(([k, x]) => ({ id: r.id + '/' + k, rid: r.id, lid: r.lid, at: r.at, d: x.d, r: x.r, ok: !!x.p, n: x.p && x.s ? x.b : null, p: x.p, stage: x.z || 0, cible: x.c ?? null, dur: r.dur || durOf(cid), nb: Object.keys(r.l).length })));
+const teams = (cid, lid) => groupsOf(cid, lid).flatMap(g => g.pairs.map(p => ({ g, m: p.m.filter(s => att(cid, lid, s) === 'P') })).filter(u => u.m.length > 1));
+/** Les trois premières courses du binôme dans la leçon, notées au plot ou en course inversée */
+const triesOf = (cid, lid, m, all = passesOf(cid)) => [...all.filter(p => p.lid === lid), ...raceRuns(cid, lid)].filter(p => p.dur === durOf(cid) && m.includes(p.d) && m.includes(p.r)).sort((a, b) => a.at - b.at).slice(0, 3);
+/** Cible d'une équipe : ordre de la liste, sinon l'ordre inverse ; un trio a la moyenne de ses rotations */
+function cibG(cid, m) {
+  const c = (a, b) => cible(cid, a, b) ?? cible(cid, b, a), v = (m.length === 2 ? [c(m[0], m[1])] : m.map((s, i) => c(s, m[(i + 1) % m.length]))).filter(x => x != null);
+  return v.length ? Math.round(avg(v)) : null;
+}
+/** Projet de groupe = somme des cibles + ajustement ; réalisé = somme des meilleurs plots réussis */
+function projOf(cid, lid) {
+  const all = passesOf(cid), U = teams(cid, lid);
+  return groupsOf(cid, lid).map(g => {
+    const us = U.filter(u => u.g.id === g.id).map(u => { const T = triesOf(cid, lid, u.m, all), v = T.filter(p => p.ok && p.n != null).map(p => p.n); return { m: u.m, c: cibG(cid, u.m), T, best: v.length ? Math.max(...v) : null }; }), l = us.filter(x => x.c != null), x = CL(cid).projet?.[lid]?.[g.id], plus = typeof x === 'number' ? x : 0;
+    const proj = l.length ? sum(l.map(x => x.c)) + plus : null, fait = sum(l.map(x => x.best || 0)), run = l.some(x => x.best != null);
+    return { g, l, n: us.length, sans: us.length - l.length, plus, proj, fait, pc: run && proj ? fait / proj * 100 : null, ok: run && proj != null && fait >= proj, fini: l.length > 0 && l.every(x => x.T.length >= 3) };
+  }).filter(t => t.n);
+}
+/** Rencontres entre binômes sur toute la séquence, jusqu'à la leçon donnée. bat = adversaires contre qui l'on compte plus de victoires que de défaites */
+function duels(cid, lid) {
+  const L = lessonsOf(cid), i = L.findIndex(l => l.id === lid), ok = new Set(L.slice(0, i + 1).map(l => l.id)), D = {}, e = x => { const k = pk(x.d, x.r); return [k, D[k] = D[k] || { k, d: x.d, r: x.r, adv: {}, bat: 0, per: 0 }]; };
+  for (const r of racesOf(cid)) { if (!ok.has(r.lid)) continue; const l = Object.values(r.l || {}).filter(x => CL(cid).students?.[x.d] && CL(cid).students?.[x.r]);
+    l.forEach((x, a) => l.forEach((y, b) => { if (b <= a || (!x.p && !y.p)) return; const [kx, X] = e(x), [ky, Y] = e(y), w = (x.p || 99) < (y.p || 99) ? 0 : 1; (X.adv[ky] = X.adv[ky] || [0, 0])[w]++; (Y.adv[kx] = Y.adv[kx] || [0, 0])[1 - w]++; })); }
+  for (const x of Object.values(D)) for (const [w, p] of Object.values(x.adv)) if (w > p) x.bat++; else if (w < p) x.per++;
+  return D;
+}
+const tetes = D => { const m = Math.max(0, ...Object.values(D).map(x => x.bat)); return m ? Object.values(D).filter(x => x.bat === m) : []; };
+/** Bonus d'une leçon évaluée : 1 point si le projet de groupe est tenu, 1 point au binôme (ou aux ex æquo) qui a battu le plus de binômes */
+function bonusOf(cid, sid, lid) {
+  if (!CL(cid).lessons?.[lid]?.eval) return { proj: false, race: false, n: 0 };
+  const proj = projOf(cid, lid).some(t => t.ok && gMembers(t.g).includes(sid)), race = tetes(duels(cid, lid)).some(x => x.d === sid || x.r === sid);
+  return { proj, race, n: +proj + +race };
+}
+
 function moteur(cid, sid, lid, all = passesOf(cid), states = {}) {
-  let bestS = null, tried = false;
-  for (const p of all) {
-    if (p.lid !== lid || p.stage < 1 || (p.d !== sid && p.r !== sid)) continue;
+  let bestS = null, tried = false, L = all.filter(p => p.lid === lid && (p.d === sid || p.r === sid));
+  if (CL(cid).lessons?.[lid]?.eval) L = [...L, ...raceRuns(cid, lid).filter(p => p.d === sid || p.r === sid)].sort((a, b) => a.at - b.at).slice(0, 3); // leçon évaluée : trois tentatives
+  for (const p of L) {
+    if (p.stage < 1) continue;
     const c = pCible(cid, p); if (p.n == null || c == null) continue;
     tried = true; if (!p.ok) continue;
     const k = pk(p.d, p.r), st = states[k] = states[k] || pairState(cid, k, all);
-    const ci = Math.max(1, Math.min(p.stage, st.after[p.id] || 0)) - 1, e = p.n - c, s = ci + gapIdx(e);
+    const ci = Math.max(1, Math.min(p.stage, p.rid ? p.stage : st.after[p.id] || 0)) - 1, e = p.n - c, s = ci + gapIdx(e);
     if (!bestS || s > bestS.s) bestS = { s, ci, e, p };
   }
   if (!bestS && tried) bestS = { s: 0, ci: 0, e: null, p: null };
@@ -171,10 +209,10 @@ function noteOf(cid, sid, lid, all = passesOf(cid), states = {}) {
   const w = settings(), mot = moteur(cid, sid, lid, all, states);
   const tm = obsTeacher(cid, sid, lid, METH, 'meth'), here = tm && tm.from.id === lid;
   const meth = here ? tm : obsJudges(cid, sid, lid, all) || tm, soc = obsTeacher(cid, sid, lid, SOC, 'soc'), inv = obsInv(cid, sid, lid);
-  if (!mot) return { mot, meth, soc, inv, note: null };
+  if (!mot) return { mot, meth, soc, inv, bon: bonusOf(cid, sid, lid), note: null };
   const parts = [[mot.pts / 10, w.pMot], [meth?.r, w.pMeth], [soc?.r, w.pSoc], [inv?.r, w.pInv]].filter(x => x[0] != null && x[1] > 0);
-  const tot = sum(parts.map(x => x[1]));
-  return { mot, meth, soc, inv, note: tot ? Math.round(sum(parts.map(x => x[0] * x[1])) / tot * 40) / 2 : null, partial: (!meth && w.pMeth > 0) || (!soc && w.pSoc > 0) || ((!inv || inv.n < INV.length) && w.pInv > 0) };
+  const tot = sum(parts.map(x => x[1])), bon = bonusOf(cid, sid, lid);
+  return { mot, meth, soc, inv, bon, note: tot ? Math.min(20, Math.round(sum(parts.map(x => x[0] * x[1])) / tot * 40) / 2 + bon.n) : null, partial: (!meth && w.pMeth > 0) || (!soc && w.pSoc > 0) || ((!inv || inv.n < INV.length) && w.pInv > 0) };
 }
 /** Notes leçon par leçon ; la note courante est celle de la leçon d'évaluation si elle existe, sinon la dernière */
 function notesOf(cid, sid, all = passesOf(cid), states = {}) {
@@ -242,5 +280,6 @@ function demoClass() {
   c.lessons.l1.c = { warm: true, z1: true }; c.lessons.l2.c = { warm: true, z2: true }; c.lessons.l3.c = { warm: true, z2: true, z3: true }; c.lessons.l3.eval = true;
   c.tap = { l2: { mir: {} }, l3: { rel: {}, z3: {} } }; c.gam = { l3: { at: now - 36e5, dur: 300, end: now - 36e5 + 3e5 } }; c.stops = { l3: { s3: { a: 190 }, s8: { a: 95, b: 210 } } };
   ids.forEach((s, i) => { if (!c.att.l2[s]) c.tap.l2.mir[s] = [5, 5, 4, 3, 5, 4, 5, 2][i % 8]; if (i < 12) c.tap.l3.rel[s] = [5, 4, 5, 5, 3, 5, 4, 1][i % 8]; if (i % 3) c.tap.l3.z3[s] = [5, 4, 3, 4, 2][i % 5]; });
+  c.races = {}; [[[0, 1, 2, 3], 0], [[4, 5, 6, 7], 1], [[1, 0, 4, 5], 2]].forEach(([o, j]) => { c.races['r' + j] = { lid: 'l3', at: now - 18e5 + j * 6e4, dur: 10, base: 24, l: Object.fromEntries(o.map((x, i) => { const d = ids[2 * x], r = ids[2 * x + 1]; return [pk(d, r), { d, r, b: A[d] + B[r] + 1, z: 1, c: A[d] + B[r], p: i + 1, ...(i < 2 && { s: 1 }) }]; })) }; });
   DB.data.classes[cid] = c; DB.changed(); return cid;
 }

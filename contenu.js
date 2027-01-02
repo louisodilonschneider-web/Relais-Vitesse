@@ -31,6 +31,8 @@ const EPS4 = [
     crit: 'Gain de transmission (écart à la cible) et contrat validé, sur 3 passages par binôme.',
     zoom: 'Raconter sa course : « où était ton partenaire quand tu as poussé sur tes appuis ? »' },
 ];
+/** Illustration d'une zone (1 à 4), qui s'agrandit au toucher */
+const illu = n => { const z = EPS4[n - 1]; return `<figure class="fig"><button class="zoom" data-a="zimg" data-i="${n - 1}" aria-label="Agrandir l'illustration : ${z.n.toLowerCase()}"><img src="images/${z.img}.webp" alt="${z.alt}" width="1400" height="560"><span>Agrandir l'illustration</span></button></figure>`; };
 const EXPS = [
   ['Quand ?', 'Partir à fond à la marque humaine', 'Le receveur, de profil, regarde son partenaire arriver par-dessus l\'épaule. Quand il « grossit » assez, il part à fond, puis regarde devant.',
     ['Pieds en T, orteils qui poussent fort', 'Appuis rapprochés et dynamiques', 'Genoux hauts et vers l\'avant'], ['Avant le départ : le donneur, par-dessus l\'épaule', 'Après : devant soi, sans se retourner'], 'Le regard reste loin devant, le départ se fait sans piétiner.'],
