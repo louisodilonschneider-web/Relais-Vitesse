@@ -1,5 +1,5 @@
 /* Hors ligne : réseau d'abord, copie locale si le stade n'a pas de réseau. */
-const C = 'relaisV-05', F = ['./', 'index.html', 'style.css', 'core.js', 'sync.js', 'media.js', 'contenu.js', 'ui.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'fonts/inter.woff2', 'images/zone-libre.webp', 'images/zone-retrecie.webp', 'images/zone-signalee.webp', 'images/zone-regulee.webp'];
+const C = 'relaisV-06', F = ['./', 'index.html', 'style.css', 'core.js', 'sync.js', 'media.js', 'contenu.js', 'ui.js', 'eleves.js', 'images/qr-eleves.svg', 'video/eleves.webp', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'fonts/inter.woff2', 'images/zone-libre.webp', 'images/zone-retrecie.webp', 'images/zone-signalee.webp', 'images/zone-regulee.webp'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F.map(x => new Request(x, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('relaisV-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

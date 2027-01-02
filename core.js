@@ -1,7 +1,7 @@
 'use strict';
 /* RELAIS VITESSE — noyau : utilitaires, stockage, règles de l'article, calculs.
    Aucune donnée d'élève dans ce dossier : tout vit dans le navigateur de l'appareil. */
-const VERSION = 'V04 · 2 janvier 2027';
+const VERSION = 'V05 · 2 janvier 2027';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -36,7 +36,7 @@ addEventListener('storage', e => { if (e.key === KEY) { DB.data = LS.get(KEY) ||
 
 /* ---------- Réglages ---------- */
 /* Barème fixé par Louis le 1er janvier 2027 : 8 / 4 / 4 / 4. Les anciens réglages wMot, wMeth et wSoc (10/5/5) ne sont plus lus. */
-const DEF = { pin: '2706', pMot: 8, pMeth: 4, pSoc: 4, pInv: 4 };
+const DEF = { pinH: 'mr0qbzcuc1pz', pinL: 4, pMot: 8, pMeth: 4, pSoc: 4, pInv: 4 };
 const PW = [['pMot', 'Performance'], ['pMeth', 'Méthode'], ['pSoc', 'Rôles'], ['pInv', 'Investissement']];
 const settings = () => Object.assign({}, DEF, DB.get('settings'));
 
