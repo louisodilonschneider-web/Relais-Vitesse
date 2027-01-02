@@ -197,10 +197,13 @@ A.evP = a => {
     b.innerHTML = typo(html());
   }); });
 };
-A.rcSel = d => { S.rc = S.rc || []; S.rc = S.rc.includes(d.k) ? S.rc.filter(k => k !== d.k) : [...S.rc, d.k]; S.ro = (S.ro || []).filter(k => S.rc.includes(k)); keepS(); render(); };
-/** D'abord ceux qui ont le moins couru, puis les plus proches en niveau ; un élève n'y figure qu'une fois */
-A.rcAuto = () => { const { cid, lid } = ctx(), D = racesOf(cid).filter(r => r.lid === lid), n = k => D.filter(r => r.l[k]).length, L = rowsOf(cid, lid).filter(x => x.base != null).sort((a, b) => n(a.k) - n(b.k) || b.base - a.base), pris = new Set(); S.rc = []; S.rm = null; for (const x of L) if (S.rc.length < 4 && !pris.has(x.d) && !pris.has(x.r)) { S.rc.push(x.k); pris.add(x.d); pris.add(x.r); } S.ro = []; if (S.rc.length < 2) toast('Il faut au moins deux binômes avec un record ou une cible.'); keepS(); render(); };
-A.roTap = d => { S.ro = S.ro || []; S.ro = S.ro.includes(d.k) ? S.ro.filter(k => k !== d.k) : [...S.ro, d.k]; keepS(); render(); };
+/** Un binôme contre un autre, sauf si « Plus de deux binômes » est coché */
+A.rcPlus = () => { S.rp = !S.rp; if (!S.rp) { S.rc = (S.rc || []).slice(0, 2); S.ro = []; } keepS(); render(); };
+A.rcSel = d => { S.rc = S.rc || []; S.rc = S.rc.includes(d.k) ? S.rc.filter(k => k !== d.k) : [...S.rc, d.k].slice(S.rp ? 0 : -2); S.ro = (S.ro || []).filter(k => S.rc.includes(k)); keepS(); render(); };
+/** D'abord celui qui a le moins couru, puis l'adversaire jamais affronté dans la leçon, qui a peu couru et de niveau proche ; un élève n'y figure qu'une fois */
+A.rcAuto = () => { const { cid, lid } = ctx(), D = coursesL(cid, lid), n = k => D.filter(r => r.l[k]).length, vu = dejaVus(cid, lid, 'b'), L = rowsOf(cid, lid).filter(x => x.base != null), a = L.sort((a, b) => n(a.k) - n(b.k) || b.base - a.base)[0], pris = new Set(); S.rc = []; S.rm = null; const met = x => { S.rc.push(x.k); pris.add(x.d); pris.add(x.r); };
+  if (a) { met(a); for (const x of L.slice(1).sort((x, y) => vu(a.k, x.k) - vu(a.k, y.k) || n(x.k) - n(y.k) || Math.abs(x.base - a.base) - Math.abs(y.base - a.base))) if (S.rc.length < (S.rp ? 4 : 2) && !pris.has(x.d) && !pris.has(x.r)) met(x); } S.ro = []; if (S.rc.length < 2) toast('Il faut au moins deux binômes avec un record ou une cible.'); keepS(); render(); };
+A.roTap = d => { S.ro = S.ro || []; if (S.rc.length === 2) { S.ro = S.ro[0] === d.k ? [] : [d.k]; keepS(); return render(); } S.ro = S.ro.includes(d.k) ? S.ro.filter(k => k !== d.k) : [...S.ro, d.k]; keepS(); render(); };
 A.roNo = () => { S.ro = []; keepS(); render(); };
 A.rcSave = () => {
   const { cid, lid } = ctx(), R = rowsOf(cid, lid).filter(x => (S.rc || []).includes(x.k) && x.base != null), o = (S.ro || []).filter(k => R.some(x => x.k === k)), all = passesOf(cid); if (!o.length) return;

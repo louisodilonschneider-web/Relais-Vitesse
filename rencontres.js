@@ -63,7 +63,7 @@ function matchTxt(cid, rm) { const t = rm && toursOf(cid).find(x => x.id === rm.
 /* ---------- Historique et classements ---------- */
 function courseH(cid, r, prof) {
   const a = Object.values(r.l || {}).sort((x, y) => (x.p || 99) - (y.p || 99)), mt = matchTxt(cid, r.t && { t: r.t, m: r.m }); if (!a.length) return '';
-  return `<div><div class="grow"><b>Victoire ${victoireT(cid, r)}</b><p class="small">${a.slice(r.e === 'g' ? 0 : 1).map(x => x.p ? `${ieme(x.p)} : ${duoN(cid, x)}` : `${duoN(cid, x)} : non classé`).join(' · ')}</p></div>${mt ? `<span class="pill">${mt}</span>` : ''}${prof ? `<button class="lnk" data-a="rcDel" data-id="${r.id}">Retirer</button>` : ''}</div>`;
+  return `<div><div class="grow"><b>Victoire ${victoireT(cid, r)}</b><p class="small">${a.length === 2 && r.e !== 'g' ? `contre ${duoN(cid, a[1])}` : a.slice(r.e === 'g' ? 0 : 1).map(x => x.p ? `${ieme(x.p)} : ${duoN(cid, x)}` : `${duoN(cid, x)} : non classé`).join(' · ')}</p></div>${mt ? `<span class="pill">${mt}</span>` : ''}${prof ? `<button class="lnk" data-a="rcDel" data-id="${r.id}">Retirer</button>` : ''}</div>`;
 }
 function histH(cid, prof) {
   const C = racesOf(cid).reverse(), K = {}; C.forEach(r => Object.entries(r.l || {}).forEach(([k, x]) => { K[k] = x; })); if (!C.length) return empty('Aucune course inversée pour l\'instant. L\'historique se remplit à chaque course enregistrée.');
