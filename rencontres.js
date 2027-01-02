@@ -54,7 +54,7 @@ A.tRun = d => {
   const cid = S.cid, lid = lidRenc(cid), t = toursOf(cid).find(x => x.id === d.id), m = t && tableau(cid, t).R.flat().find(x => x.id === d.m); if (!m?.A || !m.B) return; if (!CL(cid).lessons[lid].eval) return toast('Ouvrez une leçon où « Passage évalué » est coché.');
   const ok = new Set(rowsOf(cid, lid).filter(x => x.base != null).map(x => x.k)), k = [m.A, m.B].map(x => clesDe(x).filter(y => ok.has(y))), manque = [m.A, m.B].find((x, i) => !k[i].length);
   if (manque) return toast(`${$txt(equipeN(cid, manque))} ne peut pas courir aujourd'hui : absent, ou binôme changé dans cette leçon.`, { ms: 6000 });
-  Object.assign(S, { rc: k.flat(), ro: [], rm: { t: t.id, m: m.id } }); go('lesson', { lid, lt: 'eval', em: 'inv' });
+  videI(); Object.assign(S, { rc: k.flat(), rm: { t: t.id, m: m.id } }); go('lesson', { lid, lt: 'eval', em: 'inv' });
 };
 const $txt = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };
 /** Nom du match en cours de saisie, pour le rappeler sur l'écran de la course */
@@ -63,7 +63,7 @@ function matchTxt(cid, rm) { const t = rm && toursOf(cid).find(x => x.id === rm.
 /* ---------- Historique et classements ---------- */
 function courseH(cid, r, prof) {
   const a = Object.values(r.l || {}).sort((x, y) => (x.p || 99) - (y.p || 99)), mt = matchTxt(cid, r.t && { t: r.t, m: r.m }); if (!a.length) return '';
-  return `<div><div class="grow"><b>Victoire de ${duoN(cid, a[0])}</b><p class="small">${a.slice(1).map(x => x.p ? `${ieme(x.p)} : ${duoN(cid, x)}` : `${duoN(cid, x)} : non classé`).join(' · ')}</p></div>${mt ? `<span class="pill">${mt}</span>` : ''}${prof ? `<button class="lnk" data-a="rcDel" data-id="${r.id}">Retirer</button>` : ''}</div>`;
+  return `<div><div class="grow"><b>Victoire de ${victoireT(cid, r)}</b><p class="small">${a.slice(r.e === 'g' ? 0 : 1).map(x => x.p ? `${ieme(x.p)} : ${duoN(cid, x)}` : `${duoN(cid, x)} : non classé`).join(' · ')}</p></div>${mt ? `<span class="pill">${mt}</span>` : ''}${prof ? `<button class="lnk" data-a="rcDel" data-id="${r.id}">Retirer</button>` : ''}</div>`;
 }
 function histH(cid, prof) {
   const C = racesOf(cid).reverse(), K = {}; C.forEach(r => Object.entries(r.l || {}).forEach(([k, x]) => { K[k] = x; })); if (!C.length) return empty('Aucune course inversée pour l\'instant. L\'historique se remplit à chaque course enregistrée.');

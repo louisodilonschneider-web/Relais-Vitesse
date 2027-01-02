@@ -38,7 +38,7 @@ addEventListener('focusout', () => setTimeout(reprend, 60));
 const occupe = () => doigt || !!document.activeElement?.closest?.('#app input:not([type=range]),#app select,#app textarea');
 function render(doux) {
   if (doux && occupe()) { attend = true; return; }
-  let v = V[S.v] ? S.v : 'home', out; if (S.k && !(['khome', 'group'].includes(v) || (v === 'renc' && sitNow(S.k.cid, S.k.lid) === 'eval'))) v = S.v = 'khome'; if (S.k && v === 'group' && echauf(sitNow(S.k.cid, S.k.lid))) v = S.v = 'khome';
+  let v = V[S.v] ? S.v : 'home', out; if (S.k && !(['khome', 'group'].includes(v) || (v === 'renc' && sitNow(S.k.cid, S.k.lid) === 'inv'))) v = S.v = 'khome'; if (S.k && v === 'group' && sansG(sitNow(S.k.cid, S.k.lid))) v = S.v = 'khome';
   const open = isProf(); if (!S.k && !open && !LIBRES.includes(v)) v = 'accueil'; if (!S.k && open && v === 'accueil') v = S.v = 'home';
   const f = document.activeElement?.id, a = document.activeElement?.selectionStart, sc = $('.tabs')?.scrollLeft || 0;
   try { out = V[v]() || V[open ? 'home' : 'accueil'](); } catch (e) { console.error(e); out = { t: 'Erreur', b: `<div class="card"><h2>Cet écran n'a pas pu s'afficher</h2><p class="muted">${esc(e.message)}</p><button class="btn" data-a="nav" data-v="home">Revenir à l'accueil</button></div>` }; }
@@ -84,8 +84,8 @@ A.importDF = () => { const old = LS.get('chronoDF.v1').classes, u = {}, have = c
 /* ================= CLASSE ================= */
 V.class = () => {
   const c = CL(S.cid).info; if (!c) return null; const t = S.tab || 'lessons';
-  const body = { lessons: tLessons, students: tStudents, eval: tEval, seq: tSeq, inst: tInst }[t] || tLessons;
-  return { t: esc(c.name), s: `Relais de ${c.dur || 10} s · ${pl(studentsOf(S.cid).length, 'élève')}`, b: tabsH(t, [['lessons', 'Leçons'], ['students', 'Élèves'], ['eval', 'Évaluation'], ['seq', 'Séquence'], ['inst', 'Installation']], 'tab') + body(S.cid) };
+  const body = { lessons: tLessons, students: tStudents, eval: tEval, seq: tSeq, inst: tInst, vids: tVids }[t] || tLessons;
+  return { t: esc(c.name), s: `Relais de ${c.dur || 10} s · ${pl(studentsOf(S.cid).length, 'élève')}`, b: tabsH(t, [['lessons', 'Leçons'], ['students', 'Élèves'], ['eval', 'Évaluation'], ['seq', 'Séquence'], ['inst', 'Installation'], ['vids', 'Vidéos']], 'tab') + body(S.cid) };
 };
 function tLessons(cid) {
   const L = lessonsOf(cid), all = passesOf(cid), n = studentsOf(cid).length, next = L.length ? Math.max(...L.map(l => l.num)) + 1 : 1;
@@ -134,7 +134,7 @@ V.lesson = () => {
   <section class="row"><span class="grow small muted">Le kiosque des élèves s'ouvre dans chaque situation : touchez-la en haut de l'écran.</span><button class="btn danger sm" data-a="delLesson">Supprimer la leçon</button></section>` : () => zoneTab(+tab[1] - 1)))() };
 };
 A.att = d => { const n = { P: 'A', A: 'I', I: null }[att(S.cid, S.lid, d.sid)]; DB.set(P(S.cid, `att/${S.lid}/${d.sid}`), n); };
-A.delLesson = async () => { const { cid, lid } = S, c = CL(cid); if (!await ask('Supprimer cette leçon ?', 'L\'appel, les groupes, l\'échauffement et les performances de cette leçon seront effacés. Les contrats des binômes seront recalculés.', 'Supprimer la leçon', true)) return; const before = clone(c), u = { ['lessons/' + lid]: null, ['att/' + lid]: null, ['groups/' + lid]: null, ...Object.fromEntries(['obs', 'tap', 'runs', 'kio', 'gam', 'stops', 'projet'].map(k => [`${k}/${lid}`, null])) }; for (const k of ['perfs', 'pass', 'races', 'tour']) for (const [id, p] of Object.entries(c[k] || {})) if (p.lid === lid) u[`${k}/${id}`] = null; DB.update(P(cid), u); go('class', { tab: 'lessons' }); toast('Leçon supprimée.', { undo: () => DB.set('classes/' + cid, before) }); };
+A.delLesson = async () => { const { cid, lid } = S, c = CL(cid); if (!await ask('Supprimer cette leçon ?', 'L\'appel, les groupes, l\'échauffement et les performances de cette leçon seront effacés. Les contrats des binômes seront recalculés.', 'Supprimer la leçon', true)) return; const before = clone(c), u = { ['lessons/' + lid]: null, ['att/' + lid]: null, ['groups/' + lid]: null, ...Object.fromEntries(['obs', 'tap', 'runs', 'kio', 'gam', 'stops', 'projet', 'inv'].map(k => [`${k}/${lid}`, null])) }; for (const k of ['perfs', 'pass', 'races', 'tour']) for (const [id, p] of Object.entries(c[k] || {})) if (p.lid === lid) u[`${k}/${id}`] = null; DB.update(P(cid), u); go('class', { tab: 'lessons' }); toast('Leçon supprimée.', { undo: () => DB.set('classes/' + cid, before) }); };
 
 const gStyle = g => `--g:${hex(g.color)}`;
 function boardG(cid, lid, G, all) {
@@ -182,9 +182,9 @@ V.perfs = () => ({ t: 'Courses seul', s: `${durOf(S.cid) / 2} s, dernier plot at
 const ctx = () => S.k || S;
 /* Un kiosque par situation : courses seul, chaque zone, passage évalué, chaque échauffement. Il s'ouvre depuis sa situation et y reste :
    deux tablettes peuvent montrer deux situations différentes, rien ne les relie (choix de Louis, 2 janvier 2027). */
-const KIOT = { solo: 'Courses seul', z1: 'Zone libre', z2: 'Zone rétrécie', z3: 'Zone signalée', z4: 'Zone régulée', eval: 'Passage évalué', warm: 'Échauffement' };
+const KIOT = { solo: 'Courses seul', z1: 'Zone libre', z2: 'Zone rétrécie', z3: 'Zone signalée', z4: 'Zone régulée', eval: 'Passage évalué', inv: 'Course inversée', warm: 'Échauffement' };
 const sitNom = k => KIOT[k] || WARM.find(w => 'w-' + w[0] === k)?.[1] || KIOT.z2;
-const echauf = k => k === 'warm' || /^w-/.test(k);
+const echauf = k => k === 'warm' || /^w-/.test(k), sansG = k => echauf(k) || k === 'inv';
 /** Situation de l'écran : celle du kiosque ouvert ; côté professeur, le passage évalué si la leçon en a un, sinon le contrat du binôme décide */
 const sitNow = (cid, lid) => { const l = CL(cid).lessons?.[lid] || {}; return S.k ? S.k.k || (L => L.find(x => x !== 'warm') || L[0] || 'z' + (l.ep || 2))(eltsOf(l).map(x => x[0])) : l.eval ? 'eval' : null; };
 /** Contrat du binôme dans la situation : pas de latte en zone libre ; ailleurs, un binôme nouveau commence au contrat ROUGE */
@@ -196,11 +196,11 @@ const soloFiche = cid => { const k = S.sf === 'lance' ? 'lance' : 'arrete'; retu
 A.sfiche = d => { S.sf = d.val; keepS(); render(); };
 V.khome = () => { const { cid, lid } = S.k, l = CL(cid).lessons?.[lid], G = groupsOf(cid, lid); if (!l) { return { t: 'Kiosque élève', b: empty('Cette leçon n\'existe plus. Appelez votre professeur.') }; }
   const k = sitNow(cid, lid), tete = { t: sitNom(k), s: `${esc(CL(cid).info.name)} · ${lessonT(l)}` };
-  if (echauf(k)) return { ...tete, b: kioWarm(cid, lid, k) };
+  if (echauf(k)) return { ...tete, b: kioWarm(cid, lid, k) }; if (k === 'inv') return { ...tete, b: kioInvH(cid, lid) };
   const z = k === 'solo' ? null : k === 'eval' ? l.ep || 2 : +k[1];
-  return { ...tete, b: `<h1>Touchez votre groupe</h1><p class="lead">${k === 'solo' ? 'Chacun court seul, deux fois, et note son dernier plot.' : k === 'eval' ? 'Trois tentatives par binôme. Elles comptent toutes.' : EPS4[z - 1].cue}</p>${G.length ? `<div class="ktiles">${G.map(g => `<button class="kt" style="background:${hex(g.color)};color:${inkOn(g.color)};${g.color === 'Blanc' ? 'outline:2px solid var(--ink)' : ''}" data-a="openG" data-gid="${g.id}"><b>${esc(g.name)}</b><span>${gMembers(g).map(s => nm(cid, s)).join(', ')}</span></button>`).join('')}</div>` : empty('Les groupes ne sont pas encore formés. Demandez à votre professeur.')}${k === 'eval' && racesOf(cid).length + toursOf(cid).length ? `<section class="row">${rencBtn('big')}</section>` : ''}${G.length ? `<section class="sec"><h2>Sur la piste</h2>${z ? `<div class="card kz">${illu(z)}</div>` : soloFiche(cid)}</section>` : ''}` }; };
+  return { ...tete, b: `<h1>Touchez votre groupe</h1><p class="lead">${k === 'solo' ? 'Chacun court seul, deux fois, et note son dernier plot.' : k === 'eval' ? 'Trois tentatives par binôme. Elles comptent toutes.' : EPS4[z - 1].cue}</p>${G.length ? `<div class="ktiles">${G.map(g => `<button class="kt" style="background:${hex(g.color)};color:${inkOn(g.color)};${g.color === 'Blanc' ? 'outline:2px solid var(--ink)' : ''}" data-a="openG" data-gid="${g.id}"><b>${esc(g.name)}</b><span>${gMembers(g).map(s => nm(cid, s)).join(', ')}</span></button>`).join('')}</div>` : empty('Les groupes ne sont pas encore formés. Demandez à votre professeur.')}${G.length ? `<section class="sec"><h2>Sur la piste</h2>${z ? `<div class="card kz">${illu(z)}</div>` : soloFiche(cid)}</section>` : ''}` }; };
 V.group = () => {
-  const { cid, lid } = ctx(), g = groupsOf(cid, lid).find(x => x.id === S.gid), sit = sitNow(cid, lid); if (!g || (S.k && echauf(sit))) return S.k ? V.khome() : V.lesson();
+  const { cid, lid } = ctx(), g = groupsOf(cid, lid).find(x => x.id === S.gid), sit = sitNow(cid, lid); if (!g || (S.k && sansG(sit))) return S.k ? V.khome() : V.lesson();
   const here = gMembers(g).filter(s => att(cid, lid, s) !== 'A'), solo = S.k ? sit === 'solo' : eltsOf(CL(cid).lessons[lid]).some(([k]) => k === 'solo');
   const T = S.k && solo ? [['solo', 'Courses seul'], ['help', 'Aide']] : [...(solo ? [['solo', 'Courses seul']] : []), ['relay', sit === 'eval' ? 'Tentatives' : 'Relais'], ['vids', 'Vidéos'], ['help', 'Aide']], t = T.some(x => x[0] === S.gt) ? S.gt : S.k ? T[0][0] : 'relay';
   const body = t === 'solo' ? `<div class="note">Cours ${durOf(cid) / 2} secondes à fond. Au coup de sifflet, on note le <b>dernier plot atteint</b>. Une course départ arrêté, une course départ lancé.</div>${chronoBtns(cid)}${perfList(cid, here.filter(s => att(cid, lid, s) === 'P'))}`
@@ -275,18 +275,25 @@ A.vid = d => openVideo(d.id);
 A.vidDel = d => delVid([d.id]);
 A.vidMore = (d, el) => { const z = el.closest('[data-vids]'); z.dataset.max = +z.dataset.max + 12; fillVids(); };
 /** Page Vidéos du professeur : toutes celles de l'appareil, à choisir puis supprimer */
-V.films = () => { const cl = classesList(), c = cl.some(x => x.id === S.fc) ? S.fc : ''; return { t: 'Vidéos', s: 'Sur cet appareil', b: `<section class="row vbar">${cl.length > 1 ? `<label class="row">Classe <select style="width:auto" data-c="fc"><option value="">Toutes</option>${cl.map(x => `<option value="${x.id}" ${x.id === c ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : ''}<span class="grow"></span><button class="btn" id="vall" data-a="vall">Tout choisir</button><button class="btn danger" id="vdel" data-a="vdel" disabled>Supprimer</button></section><div class="vids" data-vids data-all="1" data-cid="${c}" data-max="24"></div>` }; };
-A.films = d => { VSEL.clear(); go('films', { ff: S.v, fc: d.cid || '' }); };
+const vbarH = x => `<section class="row vbar">${x}<span class="grow"></span><button class="btn" id="vall" data-a="vall">Tout choisir</button><button class="btn danger" id="vdel" data-a="vdel" disabled>Supprimer</button></section>`;
+/** Onglet Vidéos de la classe : toute la séquence, rangée par leçon. vl = leçon, ve = élève */
+function tVids(cid) {
+  const L = lessonsOf(cid).reverse(), st = studentsOf(cid), l = L.some(x => x.id === S.vl) ? S.vl : '', e = st.some(x => x.id === S.ve) ? S.ve : '';
+  return `${vbarH(`<label class="row">Leçon <select style="width:auto" data-c="vl"><option value="">Toutes</option>${L.map(x => `<option value="${x.id}" ${x.id === l ? 'selected' : ''}>${x.num}</option>`).join('')}</select></label><label class="row">Élève <select style="width:auto" data-c="ve"><option value="">Tous</option>${st.map(x => `<option value="${x.id}" ${x.id === e ? 'selected' : ''}>${esc(sname(x))}</option>`).join('')}</select></label>`)}<div class="vids" data-vids data-all="1" data-par="1" data-cid="${cid}" data-lid="${l}" data-sid="${e}" data-max="48"></div><p class="small muted">Les vidéos restent sur l'appareil qui a filmé : ouvrez cet onglet sur la tablette des élèves pour voir les leurs.</p>`;
+}
+for (const k of ['vl', 've']) CH[k] = el => { VSEL.clear(); S[k] = el.value; keepS(); render(); };
+V.films = () => { const fl = S.fc && CL(S.fc).lessons?.[S.fl]; if (fl) return { t: `Vidéos, leçon ${fl.num}`, s: esc(CL(S.fc).info.name), b: `${vbarH('')}<div class="vids" data-vids data-all="1" data-cid="${S.fc}" data-lid="${S.fl}" data-max="48"></div><p class="small muted">Les vidéos restent sur l'appareil qui a filmé.</p>` }; const cl = classesList(), c = cl.some(x => x.id === S.fc) ? S.fc : ''; return { t: 'Vidéos', s: 'Sur cet appareil', b: `${vbarH(`${cl.length > 1 ? `<label class="row">Classe <select style="width:auto" data-c="fc"><option value="">Toutes</option>${cl.map(x => `<option value="${x.id}" ${x.id === c ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : ''}`)}<div class="vids" data-vids data-all="1" data-cid="${c}" data-max="24"></div>` }; };
+A.films = d => { VSEL.clear(); go('films', { ff: S.v, fc: d.cid || '', fl: d.lid || '' }); };
 CH.fc = el => { VSEL.clear(); S.fc = el.value; keepS(); render(); };
 CH.vsel = (el, d) => { VSEL[el.checked ? 'add' : 'delete'](d.id); el.closest('.vid').classList.toggle('sel', el.checked); vselBar(); };
 A.vall = () => { const tout = VSEL.size !== vidL.length; VSEL.clear(); if (tout) vidL.forEach(id => VSEL.add(id)); $$('[data-c=vsel]').forEach(x => { x.checked = tout; x.closest('.vid').classList.toggle('sel', tout); }); vselBar(); };
 A.vdel = () => delVid([...VSEL]);
-{ const b = A.back; A.back = () => !S.k && S.v === 'films' ? go(S.ff === 'group' ? 'group' : 'settings') : b(); }
+{ const b = A.back; A.back = () => !S.k && S.v === 'films' ? go(['group', 'lesson'].includes(S.ff) ? S.ff : 'settings') : b(); }
 
 /* ---------- Kiosque : verrou ---------- */
 A.lock = d => {
   const { cid, lid } = S, k = d.k; if (!echauf(k) && !groupsOf(cid, lid).length) return toast('Formez d\'abord les groupes : les élèves choisissent le leur dans le kiosque.');
-  S.k = { cid, lid, k }; S.gt = null; go('khome'); toast(`Kiosque ouvert : ${sitNom(k).toLowerCase()}. Le bouton Professeur demande le code.`);
+  S.k = { cid, lid, k, ...(k === 'inv' && { im: imCoches() }) }; S.gt = null; videI(); go('khome'); toast(`Kiosque ouvert : ${sitNom(k).toLowerCase()}. Le bouton Professeur demande le code.`);
 };
 /* A.unlock : voir eleves.js */
 

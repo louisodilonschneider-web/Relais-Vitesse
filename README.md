@@ -5,7 +5,7 @@ Site de suivi d'une séquence de relais vitesse au collège : appel, binômes et
 Source pédagogique : « Transmettre à pleine vitesse dans une zone mobile. Le pari de la marque humaine » (T. Fabre, L.-O. Schneider).
 
 ## Deux espaces
-L'accueil est commun. L'**espace élèves** est ouvert à tous (adresse directe : ajouter `#eleves`) : vidéo, étapes, rôles, estimation de la note. L'**espace enseignant** demande le code du professeur, une fois par appareil. Sur une tablette, le **kiosque** s'ouvre dans chaque situation de la leçon (un échauffement, les courses seul, une zone, le passage évalué) et n'affiche qu'elle : les groupes et son illustration. Deux tablettes peuvent montrer deux situations différentes. Le code est redemandé pour en sortir.
+L'accueil est commun. L'**espace élèves** est ouvert à tous (adresse directe : ajouter `#eleves`) : vidéo, étapes, rôles, estimation de la note. L'**espace enseignant** demande le code du professeur, une fois par appareil. Sur une tablette, le **kiosque** s'ouvre dans chaque situation de la leçon (un échauffement, les courses seul, une zone, le passage évalué, les courses inversées) et n'affiche qu'elle : les groupes et son illustration. Deux tablettes peuvent montrer deux situations différentes. Le code est redemandé pour en sortir.
 
 Pour changer la vidéo des élèves, remplacer `video/eleves.mp4`, `video/eleves.webp` (image) et `video/eleves.vtt` (sous-titres).
 
@@ -25,6 +25,6 @@ Ce dépôt ne contient et ne doit contenir **aucune donnée d'élève**. Prénom
 Bouton **Sauvegarde** de l'accueil enseignant : envoyer un fichier depuis un appareil, le recevoir sur l'autre, et inversement. Les données se complètent ; en cas de différence, la saisie la plus récente est gardée. Les vidéos ne sont pas dans le fichier.
 
 ## Fichiers
-`core.js` règles et calculs, `ui.js` écrans de l'enseignant et du kiosque, `eleves.js` accueil, verrou et espace élèves, `media.js` chrono et vidéo, `contenu.js` textes de la séquence, `sauve.js` sauvegarde et échange par fichier, `lecon.js` contenu d'une leçon (échauffement, zones, passage évalué), `rencontres.js` historique des courses inversées, classements et tournoi, `lecon1.js` leçon 1, `sync.js` et `direct.js` mise à jour en direct entre appareils, `vendor/` bibliothèques Firebase (Apache 2.0) et QR code (MIT) servies par le site, `sw.js` mode hors ligne.
+`core.js` règles et calculs, `ui.js` écrans de l'enseignant et du kiosque, `eleves.js` accueil, verrou et espace élèves, `media.js` chrono et vidéo, `contenu.js` textes de la séquence, `sauve.js` sauvegarde et échange par fichier, `lecon.js` contenu d'une leçon (échauffement, zones, passage évalué), `inverse.js` courses inversées (binômes ou groupes, au choix ou tirés au sort), `rencontres.js` leur historique, classements et tournoi, `lecon1.js` leçon 1, `sync.js` et `direct.js` mise à jour en direct entre appareils, `vendor/` bibliothèques Firebase (Apache 2.0) et QR code (MIT) servies par le site, `sw.js` mode hors ligne.
 ## Ancien site
 « Sprint EPS » (mai 2026) reste accessible dans `ancien/`.

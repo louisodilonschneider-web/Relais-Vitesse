@@ -31,7 +31,7 @@ const askPin = (pourquoi = '', rester = 'Annuler') => new Promise(res => {
 });
 A.unlock = async () => {
   if (!await askPin('', S.k ? 'Rester dans le kiosque' : 'Revenir à l\'espace élèves')) return; LS.set('relaisV.prof', 1);
-  if (S.k) { const { cid, lid, k } = S.k; delete S.k; go('lesson', { cid, lid, lt: echauf(k) ? 'warm' : k }); } else if (LIBRES.includes(S.v)) go('home'); else render();
+  if (S.k) { const { cid, lid, k } = S.k; delete S.k; videI(); go('lesson', { cid, lid, lt: echauf(k) ? 'warm' : k === 'inv' ? 'eval' : k, ...(['eval', 'inv'].includes(k) && { em: k === 'inv' ? 'inv' : 'rel' }) }); } else if (LIBRES.includes(S.v)) go('home'); else render();
 };
 A.profLock = () => { LS.set('relaisV.prof', 0); go('accueil'); toast('Espace enseignant fermé. Le code sera demandé.'); };
 A.copyUrl = () => copy(SITE, 'Adresse copiée.');
