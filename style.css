@@ -142,3 +142,4 @@ td.me{outline:4px solid var(--ink);outline-offset:-4px}.po{display:none}
 .vol{padding:0;border:1.5px solid var(--ink)}.vol summary{display:flex;align-items:center;gap:10px;min-height:64px;padding:12px 16px;list-style:none}.vol summary::-webkit-details-marker{display:none}.vol summary b{display:block;font-size:18px}.vol summary .small{font-weight:400}.vol[open] summary{background:var(--brand-soft);border-radius:6px 6px 0 0}.volb{padding:16px;display:flex;flex-direction:column;gap:16px}details.vol:not([open]){display:block}
 .rts{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:3px}.rt{color:#fff;font-size:12px;line-height:18px;padding:0 7px;border-radius:4px}
 .vol .chev{transition:none}.vol[open] .chev{transform:rotate(-135deg) translate(-3px,-3px)}
+.vbt{flex:none;background:var(--raised)}.vbt i{width:0;height:0;border:solid transparent;border-width:6px 0 6px 10px;border-left-color:currentColor}

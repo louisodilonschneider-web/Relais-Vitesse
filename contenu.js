@@ -48,7 +48,7 @@ const LIENS = [
   ['La cible', 'On additionne les plots du donneur, départ arrêté, et du receveur, départ lancé. Au relais, le binôme essaie de faire mieux.', 'Vous notez les deux courses. Le site calcule la cible de chaque binôme et la montre sur la grille de plots.'],
   ['La zone mobile', '2 réussites d\'affilée : la zone rétrécit de 2 m. 1 échec : elle s\'élargit. Jamais de zéro.', 'Les élèves touchent « Réussi » ou « Manqué ». Le site annonce le contrat suivant, binôme par binôme.'],
   ['La marque humaine', 'Le receveur part quand son partenaire « grossit » assez. Pas de plot de départ au sol.', 'Quand un passage est manqué, le site demande ce qui s\'est passé et conseille de partir plus tôt ou plus tard.'],
-  ['Les juges', 'Groupes de 4 : deux courent, un observe et conseille, un organise les départs et les rotations.', 'Le kiosque dit qui fait quoi, et fait tourner les binômes après chaque passage.'],
+  ['Les juges', 'Groupes de 4 : deux courent, un chronomètre et organise, un filme, juge et conseille.', 'Le kiosque dit qui fait quoi, et fait tourner les binômes après chaque passage.'],
   ['La vidéo', 'Les élèves se revoient pour comprendre et corriger leur échange.', 'Ils filment dans le site, regardent au ralenti, puis suppriment ou valident.'],
   ['Les critères tressés', 'Performance, méthode et rôles comptent ensemble. Votre barème y ajoute l\'investissement.', 'La note avance de leçon en leçon dans Évaluation.']];
 const RECIT = ['Au moment de débuter l\'échange, je me dis…, je pense à…', 'Au cours de la transmission, je cherche à…', 'Au cours de la transmission, je suis attentif à…, je ressens…', 'À la fin du passage, je me dis…'];
@@ -61,7 +61,8 @@ const tissSVG = (() => {
 const plotMax = dur => Math.min(28, Math.floor(80 / spacing(dur)));
 function plotsFor(mode, dur, cibles = []) { return mode === 'solo' ? [5, 15] : [Math.max(5, Math.min(15, ...cibles.map(c => c - 2))), Math.max(Math.min(28, Math.max(plotMax(dur), ...cibles.map(c => c + 3))), 16)]; }
 const STEPS = [[1, 2, 'Explorer', 'Courses seul, cible, zone libre puis ROUGE', 'Expérience 1'], [3, 5, 'Partir à fond', 'Zone rétrécie, contrats au rythme de chaque binôme', 'Expérience 1'], [6, 8, 'Échanger et sortir', 'Zone signalée, le « Hop ! »', 'Expériences 2 et 3'], [9, 10, 'Projet', 'Zone régulée, 3 passages, évaluation', 'Les trois réunies']];
-const ROLES = [['d', 'var(--don)', 'Donneur', 'Part arrêté, court à fond, ne ralentit pas.'], ['r', 'var(--rec)', 'Receveur', 'De profil, part à fond quand le donneur « grossit » assez. Puis regarde devant.'], ['f', 'var(--jug)', 'Observateur', 'De profil, face à l\'échange. Filme, dit si c\'est réussi, puis conseille ses camarades pour régler la course suivante.'], ['c', '#7A4A00', 'Organisateur', 'Donne les départs, siffle la fin et note le plot atteint. Gère les rotations du groupe.']];
+const ROLES = [['d', 'var(--don)', 'Donneur', 'Part arrêté, court à fond, ne ralentit pas.'], ['r', 'var(--rec)', 'Receveur', 'De profil, part à fond quand le donneur « grossit » assez. Puis regarde devant.'], ['c', '#7A4A00', 'Chronomètre', 'Siffle la fin et note le dernier plot atteint.'], ['f', 'var(--jug)', 'Film et juge de zone', 'De profil, à hauteur des lattes. Dit si c\'est réussi et déplace la latte.'], ['o', 'var(--jug)', 'Observateur', 'Régule : il regarde ses camarades courir, puis leur conseille un réglage.'], ['g', '#7A4A00', 'Organisateur', 'Donne les départs et gère les rotations du groupe.']];
+const CUMUL = 'À 4, un élève est chronomètre et organisateur, un autre est juge et observateur. À 5 ou 6, on se partage ces rôles.';
 
 /** Piste vue de dessus, à l'échelle en largeur (80 m) */
 function trackSVG(stage, dur, [pa, pb] = plotsFor('relais', dur)) {
@@ -78,8 +79,8 @@ function trackSVG(stage, dur, [pa, pb] = plotsFor('relais', dur)) {
   ${zone}${man(X(0) - 12, 120, '#8E1710')}${t(8, 78, 'Donneur, départ arrêté', 'font-weight="700" fill="var(--don)"')}${man(X(rx), 120, '#12407F')}${t(X(rx), 52, 'Receveur', 'text-anchor="middle" font-weight="700" fill="var(--rec)"')}<path d="M${X(rx)} 57v48" stroke="var(--rec)" stroke-width="2"/>
   <path d="M${X(50)} 120H${X(74)}m-9-7l10 7-10 7" stroke="#fff" stroke-width="3" fill="none"/>
   ${plots}
-  ${stage ? `<path d="M${X(front) - 30} 222L${X(rear)} 158H${X(front)}z" fill="var(--jug)" opacity=".16"/>` : ''}<circle cx="${X(mid)}" cy="224" r="10" fill="var(--jug)"/>${t(X(mid) + 17, 229, 'Observateur : filme, juge et conseille', 'font-weight="700" fill="var(--jug)"')}
-  <circle cx="${X(70)}" cy="224" r="10" fill="#7A4A00"/>${t(X(70), 250, 'Organisateur : chrono et plot', 'text-anchor="middle" font-weight="700" fill="#7A4A00"')}
+  ${stage ? `<path d="M${X(front) - 30} 222L${X(rear)} 158H${X(front)}z" fill="var(--jug)" opacity=".16"/>` : ''}<circle cx="${X(mid)}" cy="224" r="10" fill="var(--jug)"/>${t(X(mid) + 17, 229, 'Juge et observateur : filme et conseille', 'font-weight="700" fill="var(--jug)"')}
+  <circle cx="${X(70)}" cy="224" r="10" fill="#7A4A00"/>${t(X(70), 250, 'Chronomètre et organisateur', 'text-anchor="middle" font-weight="700" fill="#7A4A00"')}
   ${stage ? '' : `<path d="M${X(mid) - 9} 90l9-20 9 20z" fill="#EE7B19" opacity="0"/>`}</svg></div>`;
 }
 const heroSVG = `<svg viewBox="0 0 1200 84" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 20H1200M0 52H1200" stroke="#fff" stroke-width="3" opacity=".75"/><rect x="520" y="24" width="210" height="25" fill="#F2C230"/><path d="M520 18v37M730 18v37" stroke="#1A1712" stroke-width="5"/>${[...Array(30)].map((_, i) => `<path d="M${i * 42 + 6} 78l7-16 7 16z" fill="#1A1712"/>`).join('')}<circle cx="470" cy="36" r="10" fill="#fff"/><path d="M480 36h20" stroke="#D9A400" stroke-width="6" stroke-linecap="round"/><circle cx="600" cy="36" r="10" fill="#12407F"/></svg>`;

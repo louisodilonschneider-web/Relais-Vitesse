@@ -1,7 +1,7 @@
 'use strict';
 /* RELAIS VITESSE — noyau : utilitaires, stockage, règles de l'article, calculs.
    Aucune donnée d'élève dans ce dossier : tout vit dans le navigateur de l'appareil. */
-const VERSION = 'V08 · 2 janvier 2027';
+const VERSION = 'V09 · 2 janvier 2027';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -126,7 +126,7 @@ function moteur(cid, sid, lid, all = passesOf(cid), states = {}) {
   return bestS && { ...bestS, pts: cellPts(bestS.s), lv: cellLv(bestS.s) };
 }
 const METH = [['look', 'Receveur : regard devant après le départ'], ['mark', 'Receveur : départ à la marque humaine'], ['once', 'Donneur et receveur : transmission en un geste']];
-const SOC = [['juge', 'Observateur : juge juste et conseille'], ['chrono', 'Organisateur : départs, chrono et rotations']];
+const SOC = [['juge', 'Juge de zone exact'], ['chrono', 'Chronométrage et relevé du plot'], ['obs', 'Observateur : régule et conseille'], ['orga', 'Organisateur : départs et rotations']];
 const INV = [['warm', 'Échauffement'], ['auto', 'Autonomie'], ['reps', 'Répétitions'], ['succ', 'Succession des passages']];
 /** Dernière observation de l'enseignant jusqu'à cette leçon */
 function obsTeacher(cid, sid, lid, crit, grp) {
@@ -208,7 +208,7 @@ function demoClass() {
       const plan = [[1, 1, i % 4 === 3 ? 0 : 1], [1, i % 3 === 0 ? 1 : 0, 1, 1], [1, i % 2 ? 0 : 1, 1, 1]][li];
       plan.forEach((ok, j) => { const fake = { ...c }; DB.data.classes = DB.data.classes || {}; DB.data.classes[cid] = fake; const st = pairState(cid, pk(d, r)).stage; const ci = A[d] + B[r]; c.pass['x' + k++] = { lid, d, r, stage: st, ep: st ? (num === 3 ? 3 : 2) : 1, ok: !!ok, why: ok ? null : ['tard', 'tot', 'arret'][(i + j) % 3], n: ci - 2 + li + (ok ? (i + j) % 2 : -1), cible: ci, dur: 10, look: j % 3 ? 1 : 0, once: ok, at: t += 6e4 }; });
     }
-    if (num > 1) ids.forEach((s, i) => { if (!c.att[lid]?.[s]) (c.obs[lid] = c.obs[lid] || {})[s] = { soc: { juge: 1 + (i + num) % 2, chrono: i % 3 ? 2 : 1 }, inv: { warm: 2, auto: i % 4 ? 2 : 1, reps: num === 3 || i % 2 ? 2 : 1, succ: (i + num) % 3 ? 1 : 2 } }; });
+    if (num > 1) ids.forEach((s, i) => { if (!c.att[lid]?.[s]) (c.obs[lid] = c.obs[lid] || {})[s] = { soc: { juge: 1 + (i + num) % 2, chrono: i % 3 ? 2 : 1, obs: i % 4 ? 2 : 1, orga: (i + num) % 3 ? 2 : 1 }, inv: { warm: 2, auto: i % 4 ? 2 : 1, reps: num === 3 || i % 2 ? 2 : 1, succ: (i + num) % 3 ? 1 : 2 } }; });
   });
   DB.data.classes[cid] = c; DB.changed(); return cid;
 }
