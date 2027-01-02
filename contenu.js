@@ -23,7 +23,7 @@ const EPS4 = [
     juge: 'Écoute si le « Hop ! » est dit entre les lattes et compte les appuis.',
     crit: '« Hop ! » dans la zone, puis échange en moins de 3 à 4 appuis. Signal hors zone, piétinement ou rupture de vitesse : contrat précédent.',
     zoom: 'Double signal : « Go ! » pour partir, puis « Hop ! » pour la main.' },
-  { n: 'Zone régulée', img: 'zone-regulee', alt: 'Les quatre zones, un élève filme de profil et les juges regardent la vidéo avec les coureurs', site: 'Dans la leçon, touchez « Régulée » et cochez « Leçon d\'évaluation ». Les élèves filment, se revoient, et la note se calcule.', cue: 'Trois passages pour battre votre cible. Revoyez la vidéo entre deux essais.',
+  { n: 'Zone régulée', img: 'zone-regulee', alt: 'Les quatre zones, un élève filme de profil et les juges regardent la vidéo avec les coureurs', site: 'Dans la leçon, touchez « Régulée » et cochez « Passage évalué ». Les élèves filment, se revoient, et la note se calcule.', cue: 'Trois passages pour battre votre cible. Revoyez la vidéo entre deux essais.',
     pert: 'L\'écart à la cible et la vidéo de profil aident le binôme à se régler seul.',
     but: 'S\'engager dans un projet : approcher ou dépasser sa cible dans la zone la plus courte possible.',
     cont: 'Ajuster son moment de départ, l\'instant du « Hop ! », retarder l\'extension du bras.',

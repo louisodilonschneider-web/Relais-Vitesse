@@ -12,6 +12,9 @@ Pour changer la vidéo des élèves, remplacer `video/eleves.mp4`, `video/eleves
 ## Mise en ligne
 Déposer tous les fichiers à la racine du dépôt, puis Settings > Pages > Deploy from a branch > main. La caméra et le mode hors ligne demandent une adresse https, celle de GitHub Pages convient. À chaque mise à jour, changer ensemble `relaisV-NN` dans `sw.js`, `?v=N` dans `index.html` et `VERSION` dans `core.js`.
 
+## Une leçon
+À la création, on coche ce qu'elle contient : échauffement, zones libre, rétrécie, signalée, régulée, passage évalué. Chaque case devient une pastille qui ouvre son volet. Échauffement : on touche les prénoms (arrêts pour les gammes, cinq couleurs pour le reste) et le critère « Échauffement » se remplit. Passage évalué : record du binôme, classement des groupes selon l'écart au projet, course inversée (départs décalés, même arrivée).
+
 ## Données
 Ce dépôt ne contient et ne doit contenir **aucune donnée d'élève**. Prénoms, initiales, performances et vidéos restent dans le navigateur de l'appareil. Ne jamais déposer ici un fichier `relais-vitesse-….json`. Le code du professeur arrête les curieux, il ne chiffre rien : la vraie protection est que les données ne quittent pas l'appareil de l'enseignant.
 
@@ -19,7 +22,7 @@ Ce dépôt ne contient et ne doit contenir **aucune donnée d'élève**. Prénom
 Bouton **Sauvegarde** de l'accueil enseignant : envoyer un fichier depuis un appareil, le recevoir sur l'autre, et inversement. Les données se complètent ; en cas de différence, la saisie la plus récente est gardée. Les vidéos ne sont pas dans le fichier.
 
 ## Fichiers
-`core.js` règles et calculs, `ui.js` écrans de l'enseignant et du kiosque, `eleves.js` accueil, verrou et espace élèves, `media.js` chrono et vidéo, `contenu.js` textes de la séquence, `sauve.js` sauvegarde et échange par fichier, `lecon1.js` leçon 1, `sync.js` synchronisation facultative, `sw.js` mode hors ligne.
+`core.js` règles et calculs, `ui.js` écrans de l'enseignant et du kiosque, `eleves.js` accueil, verrou et espace élèves, `media.js` chrono et vidéo, `contenu.js` textes de la séquence, `sauve.js` sauvegarde et échange par fichier, `lecon.js` contenu d'une leçon (échauffement, zones, passage évalué), `lecon1.js` leçon 1, `sync.js` synchronisation facultative, `sw.js` mode hors ligne.
 
 ## Ancien site
 « Sprint EPS » (mai 2026) reste accessible dans `ancien/`.

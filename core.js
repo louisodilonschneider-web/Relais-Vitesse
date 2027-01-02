@@ -1,7 +1,7 @@
 'use strict';
 /* RELAIS VITESSE — noyau : utilitaires, stockage, règles de l'article, calculs.
    Aucune donnée d'élève dans ce dossier : tout vit dans le navigateur de l'appareil. */
-const VERSION = 'V11 · 2 janvier 2027';
+const VERSION = 'V12 · 2 janvier 2027';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -24,7 +24,7 @@ function writeTree(root, path, val) {
   if (val == null) { delete o[l]; for (let i = st.length - 1; i >= 0; i--) { const [p, k] = st[i]; if (!Object.keys(p[k]).length) delete p[k]; else break; } } else o[l] = clone(val);
 }
 /* Chaque saisie a sa date, pour réunir deux appareils (sauve.js). Une saisie = une feuille de l'arbre, sauf ces objets qui forment un tout. */
-const TS = 'relaisV.ts', BLOC = { students: 4, lessons: 4, perfs: 4, pass: 4, groups: 4, force: 5 };
+const TS = 'relaisV.ts', BLOC = { students: 4, lessons: 4, perfs: 4, pass: 4, groups: 4, force: 5, gam: 4, races: 4 };
 const atomPath = p => { const k = p.split('/'), n = k[0] === 'classes' && BLOC[k[2]]; return n && k.length > n ? k.slice(0, n).join('/') : p; };
 function atoms(v, p = '', out = {}) {
   const k = p ? p.split('/') : [], n = k[0] === 'classes' && BLOC[k[2]];
@@ -151,6 +151,18 @@ function obsTeacher(cid, sid, lid, crit, grp) {
   for (let j = i; j >= 0; j--) { const o = CL(cid).obs?.[ls[j].id]?.[sid]?.[grp]; if (o) { const v = crit.map(c => o[c[0]]).filter(x => x != null); if (v.length) return { r: sum(v) / (2 * v.length), from: ls[j], n: v.length }; } }
   return null;
 }
+/** Échauffement observé dans la leçon (0 à 1) : moyenne des couleurs et des gammes. Chaque arrêt coûte un quart. */
+function warmAuto(cid, lid, sid) {
+  const c = CL(cid), v = Object.entries(c.tap?.[lid] || {}).filter(([k]) => !/^z\d/.test(k)).map(([, o]) => o[sid]).filter(Boolean).map(x => (x - 1) / 4);
+  if (c.gam?.[lid] && att(cid, lid, sid) === 'P') v.push(Math.max(0, 1 - Object.keys(c.stops?.[lid]?.[sid] || {}).length / 4));
+  return v.length ? avg(v) : null;
+}
+/** Investissement : pour chaque critère, la dernière valeur connue ; la saisie du professeur passe avant l'échauffement observé */
+function obsInv(cid, sid, lid) {
+  const ls = lessonsOf(cid), i = ls.findIndex(l => l.id === lid), v = [];
+  for (const [k] of INV) for (let j = i; j >= 0; j--) { const a = CL(cid).obs?.[ls[j].id]?.[sid]?.inv?.[k] ?? (k === 'warm' && (x => x == null ? null : x * 2)(warmAuto(cid, ls[j].id, sid))); if (a != null && a !== false) { v.push(a); break; } }
+  return v.length ? { r: sum(v) / (2 * v.length), from: ls[i], n: v.length } : null;
+}
 function obsJudges(cid, sid, lid, all) {
   const v = []; for (const p of all) { if (p.lid !== lid) continue; if (p.r === sid && p.look != null) v.push(p.look); if ((p.r === sid || p.d === sid) && p.once != null) v.push(p.once); }
   return v.length ? { r: sum(v) / v.length, judges: true, n: v.length } : null;
@@ -158,11 +170,11 @@ function obsJudges(cid, sid, lid, all) {
 function noteOf(cid, sid, lid, all = passesOf(cid), states = {}) {
   const w = settings(), mot = moteur(cid, sid, lid, all, states);
   const tm = obsTeacher(cid, sid, lid, METH, 'meth'), here = tm && tm.from.id === lid;
-  const meth = here ? tm : obsJudges(cid, sid, lid, all) || tm, soc = obsTeacher(cid, sid, lid, SOC, 'soc'), inv = obsTeacher(cid, sid, lid, INV, 'inv');
+  const meth = here ? tm : obsJudges(cid, sid, lid, all) || tm, soc = obsTeacher(cid, sid, lid, SOC, 'soc'), inv = obsInv(cid, sid, lid);
   if (!mot) return { mot, meth, soc, inv, note: null };
   const parts = [[mot.pts / 10, w.pMot], [meth?.r, w.pMeth], [soc?.r, w.pSoc], [inv?.r, w.pInv]].filter(x => x[0] != null && x[1] > 0);
   const tot = sum(parts.map(x => x[1]));
-  return { mot, meth, soc, inv, note: tot ? Math.round(sum(parts.map(x => x[0] * x[1])) / tot * 40) / 2 : null, partial: (!meth && w.pMeth > 0) || (!soc && w.pSoc > 0) || (!inv && w.pInv > 0) };
+  return { mot, meth, soc, inv, note: tot ? Math.round(sum(parts.map(x => x[0] * x[1])) / tot * 40) / 2 : null, partial: (!meth && w.pMeth > 0) || (!soc && w.pSoc > 0) || ((!inv || inv.n < INV.length) && w.pInv > 0) };
 }
 /** Notes leçon par leçon ; la note courante est celle de la leçon d'évaluation si elle existe, sinon la dernière */
 function notesOf(cid, sid, all = passesOf(cid), states = {}) {
@@ -227,5 +239,8 @@ function demoClass() {
     }
     if (num > 1) ids.forEach((s, i) => { if (!c.att[lid]?.[s]) (c.obs[lid] = c.obs[lid] || {})[s] = { soc: { juge: 1 + (i + num) % 2, chrono: i % 3 ? 2 : 1, obs: i % 4 ? 2 : 1, orga: (i + num) % 3 ? 2 : 1 }, inv: { warm: 2, auto: i % 4 ? 2 : 1, reps: num === 3 || i % 2 ? 2 : 1, succ: (i + num) % 3 ? 1 : 2 } }; });
   });
+  c.lessons.l1.c = { warm: true, z1: true }; c.lessons.l2.c = { warm: true, z2: true }; c.lessons.l3.c = { warm: true, z2: true, z3: true }; c.lessons.l3.eval = true;
+  c.tap = { l2: { mir: {} }, l3: { rel: {}, z3: {} } }; c.gam = { l3: { at: now - 36e5, dur: 300, end: now - 36e5 + 3e5 } }; c.stops = { l3: { s3: { a: 190 }, s8: { a: 95, b: 210 } } };
+  ids.forEach((s, i) => { if (!c.att.l2[s]) c.tap.l2.mir[s] = [5, 5, 4, 3, 5, 4, 5, 2][i % 8]; if (i < 12) c.tap.l3.rel[s] = [5, 4, 5, 5, 3, 5, 4, 1][i % 8]; if (i % 3) c.tap.l3.z3[s] = [5, 4, 3, 4, 2][i % 5]; });
   DB.data.classes[cid] = c; DB.changed(); return cid;
 }
