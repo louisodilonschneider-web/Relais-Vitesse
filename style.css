@@ -138,4 +138,7 @@ td.me{outline:4px solid var(--ink);outline-offset:-4px}.po{display:none}
 .kmh{grid-template-columns:repeat(auto-fill,minmax(60px,1fr))}.kmh button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:5px 2px;line-height:1.15}.kmh small{font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}.kmh .on small{color:#fff}
 .lk .door{border:1.5px solid var(--ink);background:var(--brand-soft)}.lk .door:hover{background:var(--brand)}
 .l1s svg{display:block;width:100%;min-width:900px;height:auto}.gl{display:none}@media(max-width:960px){.gl{display:block}}
-.quis{display:grid;gap:8px}.quis>div{border-left:6px solid;padding:4px 0 4px 12px}.quis b,.quis span{display:block}.dist td,.dist th{padding-block:5px}
+.quis{display:grid;gap:8px;margin-top:8px}.quis>div{border-left:6px solid;padding:2px 0 2px 12px}.quis b,.quis span{display:block}
+.vol{padding:0;border:1.5px solid var(--ink)}.vol summary{display:flex;align-items:center;gap:10px;min-height:64px;padding:12px 16px;list-style:none}.vol summary::-webkit-details-marker{display:none}.vol summary b{display:block;font-size:18px}.vol summary .small{font-weight:400}.vol[open] summary{background:var(--brand-soft);border-radius:6px 6px 0 0}.volb{padding:16px;display:flex;flex-direction:column;gap:16px}details.vol:not([open]){display:block}
+.rts{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:3px}.rt{color:#fff;font-size:12px;line-height:18px;padding:0 7px;border-radius:4px}
+.vol .chev{transition:none}.vol[open] .chev{transform:rotate(-135deg) translate(-3px,-3px)}

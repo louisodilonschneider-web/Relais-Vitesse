@@ -1,7 +1,7 @@
 'use strict';
 /* RELAIS VITESSE — noyau : utilitaires, stockage, règles de l'article, calculs.
    Aucune donnée d'élève dans ce dossier : tout vit dans le navigateur de l'appareil. */
-const VERSION = 'V07 · 2 janvier 2027';
+const VERSION = 'V08 · 2 janvier 2027';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -125,8 +125,8 @@ function moteur(cid, sid, lid, all = passesOf(cid), states = {}) {
   if (!bestS && tried) bestS = { s: 0, ci: 0, e: null, p: null };
   return bestS && { ...bestS, pts: cellPts(bestS.s), lv: cellLv(bestS.s) };
 }
-const METH = [['look', 'Regard devant après le départ'], ['mark', 'Départ à la marque humaine'], ['once', 'Transmission en un geste']];
-const SOC = [['juge', 'Juge de zone exact'], ['chrono', 'Chronométrage et relevé du plot']];
+const METH = [['look', 'Receveur : regard devant après le départ'], ['mark', 'Receveur : départ à la marque humaine'], ['once', 'Donneur et receveur : transmission en un geste']];
+const SOC = [['juge', 'Observateur : juge juste et conseille'], ['chrono', 'Organisateur : départs, chrono et rotations']];
 const INV = [['warm', 'Échauffement'], ['auto', 'Autonomie'], ['reps', 'Répétitions'], ['succ', 'Succession des passages']];
 /** Dernière observation de l'enseignant jusqu'à cette leçon */
 function obsTeacher(cid, sid, lid, crit, grp) {
