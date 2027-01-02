@@ -58,32 +58,39 @@ function player(m, blob, controls) {
   $$('[data-r]', bar).forEach(b => b.onclick = () => { v.playbackRate = +b.dataset.r; $$('[data-r]', bar).forEach(x => x.classList.toggle('on', x === b)); });
   return { bar, free() { v.pause(); URL.revokeObjectURL(url); v.remove(); bar.remove(); } };
 }
-/** Filmer, revoir, puis supprimer ou valider. meta = { cid, lid, gid, d, r } */
+const FILM = 10; // durée maximale d'un film, en secondes
+/** Durée d'une vidéo choisie sur l'appareil ; null si elle est illisible */
+const duree = f => new Promise(ok => {
+  const v = document.createElement('video'), u = URL.createObjectURL(f); let t = 0;
+  const fin = x => { clearTimeout(t); v.onerror = v.ondurationchange = null; URL.revokeObjectURL(u); ok(x); }, lu = () => { if (isFinite(v.duration) && v.duration > 0) fin(v.duration); };
+  t = setTimeout(() => fin(null), 8000); v.preload = 'metadata'; v.muted = true; v.onloadedmetadata = () => { if (isFinite(v.duration)) lu(); else v.currentTime = 1e7; }; v.ondurationchange = lu; v.onerror = () => fin(null); v.src = u;
+});
+/** Filmer (10 s au plus), revoir, puis supprimer ou valider. meta = { cid, lid, gid, d, r } */
 function openCamera({ title, sec, meta, saved }) {
-  const m = full(title, ''); let st = null, rec = null, stop = null, face = 'environment', pl = null, lim = 0, chrono = false, gone = false;
+  const m = full(title, ''); let st = null, rec = null, stop = null, face = 'environment', pl = null, lim = 0, chrono = false, gone = false; const sif = sec <= FILM;
   const kill = () => { stop?.(); stop = null; clearTimeout(lim); if (rec?.state === 'recording') { rec.onstop = null; rec.stop(); } st?.getTracks().forEach(t => t.stop()); st = null; };
   const close = () => { gone = true; kill(); pl?.free(); awake(false); m.remove(); }; $('[data-x]', m).onclick = close; awake(true); audioOn();
   const clear = () => { pl?.free(); pl = null; $$(':scope>:not(.hd)', m).forEach(x => x.remove()); };
-  const fallback = msg => { clear(); m.insertAdjacentHTML('beforeend', `<div class="clk"><p class="m">${msg}</p><p>Vous pouvez filmer avec l'appareil photo de la tablette ou choisir une vidéo.</p><label class="btn big pri">Filmer ou choisir<input type="file" accept="video/*" capture="environment" hidden></label></div>`); $('input', m).onchange = e => { const f = e.target.files[0]; if (f) review(f); }; };
+  const fallback = msg => { clear(); m.insertAdjacentHTML('beforeend', `<div class="clk"><p class="m">${msg}</p><p>Vous pouvez filmer avec l'appareil photo de la tablette ou choisir une vidéo, de ${FILM} secondes au plus.</p><label class="btn big pri">Filmer ou choisir<input type="file" accept="video/*" capture="environment" hidden></label></div>`); $('input', m).onchange = async e => { const f = e.target.files[0]; if (!f) return; const d = await duree(f); e.target.value = ''; if (gone) return; if (d == null) return toast('Cette vidéo ne se lit pas ici. Essaie avec une autre.', { cls: 'bad', ms: 6000 }); if (d > FILM + .3) return toast(`Cette vidéo dure ${fr(d, 0)} s, le maximum est de ${FILM} s. Refilme plus court, ou coupe-la dans tes photos.`, { cls: 'bad', ms: 8000 }); review(f); }; };
   async function live() {
     clear(); kill(); if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') return fallback('La caméra n\'est pas disponible directement dans cette page.');
     const video = { facingMode: face, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } };
     try { try { st = await navigator.mediaDevices.getUserMedia({ video, audio: true }); } catch (e) { st = await navigator.mediaDevices.getUserMedia({ video }); } } catch (e) { if (!gone) fallback('La caméra est refusée ou indisponible sur cet appareil.'); return; }
     if (gone) { kill(); return; }
-    m.insertAdjacentHTML('beforeend', `<video autoplay muted playsinline></video><div class="q"><span id="cm-s">Tiens la tablette de profil, à hauteur des lattes.</span><button class="btn" id="cm-f">Changer de caméra</button></div><div class="row"><button class="btn ${chrono ? 'on' : ''}" id="cm-c" aria-pressed="${chrono}">Sifflet ${sec} s : ${chrono ? 'oui' : 'non'}</button><button class="btn big grow del" id="cm-r">Filmer</button></div>`);
+    m.insertAdjacentHTML('beforeend', `<video autoplay muted playsinline></video><div class="q"><span id="cm-s">Tiens la tablette de profil, à hauteur des lattes.</span><button class="btn" id="cm-f">Changer de caméra</button></div><div class="row">${sif ? `<button class="btn ${chrono ? 'on' : ''}" id="cm-c" aria-pressed="${chrono}">Sifflet ${sec} s : ${chrono ? 'oui' : 'non'}</button>` : ''}<button class="btn big grow del" id="cm-r">Filmer, ${FILM} s au plus</button></div>`);
     $('video', m).srcObject = st; $('#cm-f', m).onclick = () => { face = face === 'user' ? 'environment' : 'user'; live(); };
-    const C = $('#cm-c', m); C.onclick = () => { chrono = !chrono; C.classList.toggle('on', chrono); C.setAttribute('aria-pressed', chrono); C.textContent = `Sifflet ${sec} s : ${chrono ? 'oui' : 'non'}`; };
+    const C = $('#cm-c', m); if (C) C.onclick = () => { chrono = !chrono; C.classList.toggle('on', chrono); C.setAttribute('aria-pressed', chrono); C.textContent = `Sifflet ${sec} s : ${chrono ? 'oui' : 'non'}`; };
     $('#cm-r', m).onclick = start;
   }
   function start() {
-    const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)); const parts = [];
+    const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)); const parts = []; let auto = false;
     try { rec = new MediaRecorder(st, { ...(type && { mimeType: type }), videoBitsPerSecond: 3e6 }); } catch (e) { return fallback('Cet appareil ne sait pas enregistrer dans la page.'); }
     rec.ondataavailable = e => e.data.size && parts.push(e.data);
-    rec.onstop = () => { const b = new Blob(parts, { type: (rec.mimeType || type || 'video/webm').split(';')[0] }); stop?.(); stop = null; clearTimeout(lim); st?.getTracks().forEach(t => t.stop()); st = null; b.size ? review(b) : fallback('La vidéo est vide. Réessaie.'); };
-    rec.start(500); const S = $('#cm-s', m), B = $('#cm-r', m), t0 = Date.now(); $('#cm-f', m).disabled = $('#cm-c', m).disabled = true; B.textContent = 'Arrêter'; B.onclick = () => rec.state === 'recording' && rec.stop();
-    S.className = 'recd'; S.textContent = 'Ça filme'; lim = setTimeout(() => rec?.state === 'recording' && rec.stop(), 30000);
-    if (chrono) stop = runClock(sec, { pre: true, onTick: (e, end, msg) => { S.textContent = msg || (end ? 'Stop ! Dernier plot ?' : fr(sec - e) + ' s'); } });
-    else { const iv = setInterval(() => { if (rec?.state !== 'recording') return clearInterval(iv); S.textContent = `Ça filme · ${Math.round((Date.now() - t0) / 1000)} s`; }, 500); }
+    rec.onstop = () => { const b = new Blob(parts, { type: (rec.mimeType || type || 'video/webm').split(';')[0] }); if (!auto) stop?.(); stop = null; clearTimeout(lim); st?.getTracks().forEach(t => t.stop()); st = null; b.size ? review(b) : fallback('La vidéo est vide. Réessaie.'); };
+    const S = $('#cm-s', m), B = $('#cm-r', m), fin = () => rec?.state === 'recording' && rec.stop(); $$('#cm-f,#cm-c', m).forEach(x => { x.disabled = true; }); B.textContent = 'Arrêter'; S.className = 'recd'; S.textContent = 'Prépare-toi';
+    // le film démarre au coup de sifflet du départ et s'arrête seul, au plus tard à 10 s
+    const go = () => { const t0 = Date.now(); rec.start(500); lim = setTimeout(() => { auto = true; fin(); }, FILM * 1000 - 80); B.onclick = fin; if (chrono) return; S.textContent = `Encore ${FILM} s`; const iv = setInterval(() => { if (rec?.state !== 'recording') return clearInterval(iv); S.textContent = `Encore ${Math.max(0, Math.ceil(FILM - (Date.now() - t0) / 1000))} s`; }, 200); };
+    if (chrono) { B.onclick = live; stop = runClock(sec, { pre: true, onGo: go, onTick: (e, end, msg) => { S.textContent = msg || (end ? 'Stop ! Dernier plot ?' : fr(sec - e) + ' s'); } }); } else go();
   }
   function review(blob) {
     clear(); pl = player(m, blob, '<div class="row nw"><button class="btn big del grow" data-no>Supprimer</button><button class="btn big go grow" data-yes>Valider</button></div>');
