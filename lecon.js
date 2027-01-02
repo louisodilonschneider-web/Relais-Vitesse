@@ -4,12 +4,15 @@
    tap/<leçon>/<situation>/<élève> = 5 (vert foncé) … 1 (rouge)     gam/<leçon> = { at, dur, end }
    stops/<leçon>/<élève>/<id> = secondes     projet/<leçon>/<groupe> = plots ajoutés ou retirés au projet proposé
    races/<id> = { lid, at, base, dur, l: { <binôme>: { d, r, b, p, s, z, c } } }  (b = plot de départ, p = place, s = avant le sifflet, z = contrat, c = cible) */
-const ELTS = [['warm', 'Échauffement'], ['z1', 'Libre'], ['z2', 'Rétrécie'], ['z3', 'Signalée'], ['z4', 'Régulée']];
-/** Éléments de la leçon. Les leçons créées avant la V12 n'ont pas de liste : on la déduit de la zone travaillée. */
-const eltsOf = l => [...ELTS.filter(([k]) => l.c ? l.c[k] : ['warm', 'z1', 'z' + (l.ep || 2)].includes(k)), ...(l.eval ? [['eval', 'Passage évalué']] : [])];
+const ELTS = [['warm', 'Échauffement'], ['solo', 'Courses seul'], ['z1', 'Libre'], ['z2', 'Rétrécie'], ['z3', 'Signalée'], ['z4', 'Régulée']];
+/** Éléments de la leçon. Les leçons créées avant la V12 n'ont pas de liste : on la déduit de la zone travaillée.
+    Les courses seul sont une situation depuis la V17 : sans choix enregistré, elles ne sont que dans la leçon 1. */
+const eltsOf = l => [...ELTS.filter(([k]) => k === 'solo' ? l.c?.solo ?? l.num === 1 : l.c ? l.c[k] : ['warm', 'z1', 'z' + (l.ep || 2)].includes(k)), ...(l.eval ? [['eval', 'Passage évalué']] : [])];
 /** Zones travaillées dans la leçon (1 à 4), pour les illustrations du kiosque */
 const zonesOf = l => { const z = eltsOf(l).filter(([k]) => /^z\d/.test(k)).map(([k]) => +k[1]); return z.length ? z : [l.ep || 2]; };
-const ELTI = { warm: '#B4530A', z1: 'var(--rec)', z2: 'var(--rec)', z3: 'var(--rec)', z4: 'var(--rec)', eval: 'var(--c3)' };
+/** Les élèves peuvent-ils noter leurs courses seul dans le kiosque ? */
+const soloOn = l => !!l && !l.fini && eltsOf(l).some(([k]) => k === 'solo');
+const ELTI = { warm: '#B4530A', solo: 'var(--don)', z1: 'var(--rec)', z2: 'var(--rec)', z3: 'var(--rec)', z4: 'var(--rec)', eval: 'var(--c3)' };
 
 /* ---------- Échauffement ---------- */
 const WT = ['', 'Pas échauffé', 'Un peu juste', 'Moyen', 'Bien', 'Parfait'], ZT = ['', 'Pas encore', 'Fragile', 'En progrès', 'Réussi', 'Très réussi'];
@@ -177,13 +180,25 @@ function evalStu(cid, sid) {
 }
 const bonP = b => `${b.proj ? '<span class="pill ok">Projet de groupe tenu, +1</span>' : ''}${b.race ? '<span class="pill ok">En tête des courses, +1</span>' : ''}`;
 
+/* ---------- Courses seul : une situation de la leçon, ouverte aux élèves tant que le professeur ne l'a pas fermée ---------- */
+const soloMiss = (cid, lid) => presents(cid, lid).filter(s => best(cid, s.id, 'arrete') == null || best(cid, s.id, 'lance') == null);
+const missT = m => `${pl(m.length, 'élève')} sans cible complète : ${m.slice(0, 12).map(s => esc(sname(s))).join(', ')}${m.length > 12 ? '…' : ''}`;
+function soloTab() {
+  const { cid, lid } = S, l = CL(cid).lessons[lid], st = presents(cid, lid), m = soloMiss(cid, lid); if (!st.length) return empty('Aucun élève présent. Faites l\'appel d\'abord.');
+  return `<section class="sec"><h2>Courses seul</h2><p>${durOf(cid) / 2} secondes à fond, départ arrêté puis départ lancé. On note le dernier plot atteint, et le meilleur essai compte.</p>
+  <div class="note ${l.fini ? 'warn' : ''} row"><span class="grow"><b>${l.fini ? 'Saisie fermée aux élèves.' : 'Saisie ouverte aux élèves.'}</b> ${l.fini ? 'Vous seul pouvez changer les résultats.' : 'Dans le kiosque, ils notent leurs plots. Fermez quand les courses sont finies.'}</span><button class="btn ${l.fini ? '' : 'dark'}" data-a="soloK">${l.fini ? 'Rouvrir la saisie' : 'Fermer la saisie'}</button></div>
+  ${chronoBtns(cid)}<p class="small">${m.length ? missT(m) : 'Tous les présents ont leurs deux courses.'}</p>${perfList(cid, st.map(s => s.id))}</section>
+  ${durOf(cid) === L1.dur ? `<section class="stack">${['arrete', 'lance'].map(k => vol('s-' + k, DEP[k].t, DEP[k].s, () => l1Body(k, `<div class="row"><button class="btn sm vbt" data-a="videoL1" data-k="${k}"><i aria-hidden="true"></i>Vidéo</button></div>`))).join('')}</section>` : ''}`;
+}
+A.soloK = () => { const p = P(S.cid, `lessons/${S.lid}/fini`), v = !CL(S.cid).lessons[S.lid].fini; DB.set(p, v || null); toast(v ? 'Saisie fermée : l\'onglet « Courses seul » disparaît du kiosque.' : 'Saisie ouverte dans le kiosque.'); };
+
 /* ---------- Pastilles et création ---------- */
 const elt = (l, t) => t !== 'app' && eltsOf(l).some(([k]) => k === t) ? t : 'app';
 function eltNav(l) { const t = elt(l, S.lt); return `<nav class="chips elts" aria-label="Contenu de la leçon">${[['app', 'Appel et groupes'], ...eltsOf(l)].map(([k, n]) => `<button class="chip ${t === k ? 'sel' : ''}" aria-pressed="${t === k}" data-a="lt" data-t="${k}">${ELTI[k] ? `<i style="background:${ELTI[k]}"></i>` : ''}${n}</button>`).join('')}<button class="btn sm" data-a="eltEd">Modifier le contenu</button></nav>`; }
 A.lt = d => go('lesson', { lt: d.t });
 const eltBox = on => `<fieldset class="cks"><legend class="small">Contenu de la leçon</legend>${[...ELTS, ['eval', 'Passage évalué']].map(([k, n]) => `<label><input type="checkbox" name="${k}" ${on.includes(k) ? 'checked' : ''}><i style="background:${ELTI[k]}"></i>${n}</label>`).join('')}</fieldset>`;
-const eltRd = (f, ep) => { const c = {}; ELTS.forEach(([k]) => { if (f[k]) c[k] = true; }); const z = [2, 3, 4].filter(i => c['z' + i]); return { c: Object.keys(c).length ? c : { vide: true }, ep: z.includes(ep) ? ep : z.length ? z.at(-1) : ep || 2, eval: f.eval ? true : null }; };
-A.eltEd = () => { const { cid, lid } = S, l = CL(cid).lessons[lid]; modal(`<h2>Contenu de la leçon ${l.num}</h2><form id="elf" class="stack"><div class="fg"><label class="f"><span>Numéro</span><input name="num" type="number" min="1" value="${l.num}"></label><label class="f"><span>Date</span><input name="date" type="date" value="${l.date}"></label></div>${eltBox(eltsOf(l).map(x => x[0]))}<p class="small muted">Décocher une case cache le volet, sans effacer ce que vous avez noté. Avec « Passage évalué », la note de cette leçon devient la note de l'élève.</p><div class="row end"><button type="button" class="btn" data-close>Annuler</button><button class="btn pri">Enregistrer</button></div></form>`, (x, close) => { $('#elf', x).addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); const f = Object.fromEntries(new FormData(e.target)), { num, date, createdAt } = l, v = eltRd(f, l.ep); DB.set(P(cid, 'lessons/' + lid), { num: +f.num || num, date: f.date || date, createdAt, ep: v.ep, c: v.c, ...(v.eval && { eval: true }) }); close(); }); }, true); };
+const eltRd = (f, ep) => { const c = {}; ELTS.forEach(([k]) => { if (f[k]) c[k] = true; }); if (!Object.keys(c).length) c.vide = true; c.solo = !!f.solo; const z = [2, 3, 4].filter(i => c['z' + i]); return { c, ep: z.includes(ep) ? ep : z.length ? z.at(-1) : ep || 2, eval: f.eval ? true : null }; };
+A.eltEd = () => { const { cid, lid } = S, l = CL(cid).lessons[lid]; modal(`<h2>Contenu de la leçon ${l.num}</h2><form id="elf" class="stack"><div class="fg"><label class="f"><span>Numéro</span><input name="num" type="number" min="1" value="${l.num}"></label><label class="f"><span>Date</span><input name="date" type="date" value="${l.date}"></label></div>${eltBox(eltsOf(l).map(x => x[0]))}<p class="small muted">Décocher une case cache le volet, sans effacer ce que vous avez noté. Avec « Passage évalué », la note de cette leçon devient la note de l'élève.</p><div class="row end"><button type="button" class="btn" data-close>Annuler</button><button class="btn pri">Enregistrer</button></div></form>`, (x, close) => { $('#elf', x).addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); const f = Object.fromEntries(new FormData(e.target)), { num, date, createdAt } = l, v = eltRd(f, l.ep); DB.set(P(cid, 'lessons/' + lid), { num: +f.num || num, date: f.date || date, createdAt, ep: v.ep, c: v.c, ...(v.eval && { eval: true }), ...(l.fini && v.c.solo && { fini: true }) }); close(); }); }, true); };
 /** Résumé d'une leçon sur sa carte */
 function sumL(cid, l, all) {
   const st = presents(cid, l.id), ps = all.filter(p => p.lid === l.id), w = st.map(s => warmAuto(cid, l.id, s.id)).filter(x => x != null), R = l.eval ? teamsOf(cid, l.id).filter(u => u.gain > 0).length : 0;

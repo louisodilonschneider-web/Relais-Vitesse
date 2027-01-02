@@ -45,9 +45,10 @@ function l1SVG(k) {
 const l1Qui = d => `<div class="quis">${d.qui.map(([c, t, x]) => `<div style="border-color:${CO[c]}"><b>${t}</b><span>${x}</span></div>`).join('')}</div>`;
 const l1Mat = d => `<ul>${d.mat.map(x => `<li>${x}</li>`).join('')}</ul>`;
 A.videoL1 = d => { const v = L1V[d.k]; playVid(DEP[d.k].t, v.src, v.poster || '', v.vtt, v.de, v.a); };
-const l1Vol = k => { const d = DEP[k]; return `<details class="card vol" id="l1-${k}"><summary><span class="grow"><b>${d.t}</b><span class="small">${d.s}</span></span><button class="btn sm vbt" data-a="videoL1" data-k="${k}" aria-label="Voir la vidéo : ${d.t.toLowerCase()}"><i aria-hidden="true"></i>Vidéo</button><span class="chev" aria-hidden="true"></span></summary><div class="volb">
+const l1Body = (k, top = '') => { const d = DEP[k]; return `${top}
   <div><div class="wsvg l1s" tabindex="0" role="group" aria-label="Schéma, ${d.t.toLowerCase()}">${l1SVG(k)}</div><p class="small muted gl">Fais glisser le schéma pour tout voir.</p></div>
-  <div class="two"><div><h3>Qui est où</h3>${l1Qui(d)}</div><div><h3>Le matériel</h3>${l1Mat(d)}<p class="fait">${d.fin}</p></div></div></div></details>`; };
+  <div class="two"><div><h3>Qui est où</h3>${l1Qui(d)}</div><div><h3>Le matériel</h3>${l1Mat(d)}<p class="fait">${d.fin}</p></div></div>`; };
+const l1Vol = k => { const d = DEP[k]; return `<details class="card vol" id="l1-${k}"><summary><span class="grow"><b>${d.t}</b><span class="small">${d.s}</span></span><button class="btn sm vbt" data-a="videoL1" data-k="${k}" aria-label="Voir la vidéo : ${d.t.toLowerCase()}"><i aria-hidden="true"></i>Vidéo</button><span class="chev" aria-hidden="true"></span></summary><div class="volb">${l1Body(k)}</div></details>`; };
 const eL1 = () => `<section class="sec"><p>Chacun court d'abord seul pendant 5 secondes. Vos deux plots donnent la cible à battre au relais.</p><div class="sumc"><span class="k" style="background:var(--don)">Arrêté 10</span><b>+</b><span class="k" style="background:var(--rec)">Lancé 12</span><b>=</b><span class="k k2">Cible 22</span></div></section>
   <section class="stack">${['arrete', 'lance', 'relais'].map(l1Vol).join('')}</section>
   <section class="row"><a class="btn pri" href="${L1.pdf}" target="_blank" rel="noopener">Ouvrir la fiche PDF</a><button class="btn" data-a="etab" data-t="note">Estimer ma note</button></section>`;

@@ -1,7 +1,7 @@
 'use strict';
 /* RELAIS VITESSE — noyau : utilitaires, stockage, règles de l'article, calculs.
    Aucune donnée d'élève dans ce dossier : tout vit dans le navigateur de l'appareil. */
-const VERSION = 'V16 · 2 janvier 2027';
+const VERSION = 'V17 · 2 janvier 2027';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -277,7 +277,7 @@ function demoClass() {
     }
     if (num > 1) ids.forEach((s, i) => { if (!c.att[lid]?.[s]) (c.obs[lid] = c.obs[lid] || {})[s] = { soc: { juge: 1 + (i + num) % 2, chrono: i % 3 ? 2 : 1, obs: i % 4 ? 2 : 1, orga: (i + num) % 3 ? 2 : 1 }, inv: { warm: 2, auto: i % 4 ? 2 : 1, reps: num === 3 || i % 2 ? 2 : 1, succ: (i + num) % 3 ? 1 : 2 } }; });
   });
-  c.lessons.l1.c = { warm: true, z1: true }; c.lessons.l2.c = { warm: true, z2: true }; c.lessons.l3.c = { warm: true, z2: true, z3: true }; c.lessons.l3.eval = true;
+  c.lessons.l1.c = { warm: true, solo: true, z1: true }; c.lessons.l2.c = { warm: true, z2: true }; c.lessons.l3.c = { warm: true, z2: true, z3: true }; c.lessons.l3.eval = true;
   c.tap = { l2: { mir: {} }, l3: { rel: {}, z3: {} } }; c.gam = { l3: { at: now - 36e5, dur: 300, end: now - 36e5 + 3e5 } }; c.stops = { l3: { s3: { a: 190 }, s8: { a: 95, b: 210 } } };
   ids.forEach((s, i) => { if (!c.att.l2[s]) c.tap.l2.mir[s] = [5, 5, 4, 3, 5, 4, 5, 2][i % 8]; if (i < 12) c.tap.l3.rel[s] = [5, 4, 5, 5, 3, 5, 4, 1][i % 8]; if (i % 3) c.tap.l3.z3[s] = [5, 4, 3, 4, 2][i % 5]; });
   c.races = {}; [[[0, 1, 2, 3], 0], [[4, 5, 6, 7], 1], [[1, 0, 4, 5], 2]].forEach(([o, j]) => { c.races['r' + j] = { lid: 'l3', at: now - 18e5 + j * 6e4, dur: 10, base: 24, l: Object.fromEntries(o.map((x, i) => { const d = ids[2 * x], r = ids[2 * x + 1]; return [pk(d, r), { d, r, b: A[d] + B[r] + 1, z: 1, c: A[d] + B[r], p: i + 1, ...(i < 2 && { s: 1 }) }]; })) }; });
