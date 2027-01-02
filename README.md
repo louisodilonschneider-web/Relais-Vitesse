@@ -5,7 +5,7 @@ Site de suivi d'une séquence de relais vitesse au collège : appel, binômes et
 Source pédagogique : « Transmettre à pleine vitesse dans une zone mobile. Le pari de la marque humaine » (T. Fabre, L.-O. Schneider).
 
 ## Deux espaces
-L'accueil est commun. L'**espace élèves** est ouvert à tous (adresse directe : ajouter `#eleves`) : vidéo, étapes, rôles, estimation de la note. L'**espace enseignant** demande le code du professeur, une fois par appareil. Sur une tablette, le **kiosque** limite l'écran à une seule situation de la leçon (échauffement, courses seul, une zone, passage évalué) et redemande le code pour en sortir.
+L'accueil est commun. L'**espace élèves** est ouvert à tous (adresse directe : ajouter `#eleves`) : vidéo, étapes, rôles, estimation de la note. L'**espace enseignant** demande le code du professeur, une fois par appareil. Sur une tablette, le **kiosque** s'ouvre dans chaque situation de la leçon (un échauffement, les courses seul, une zone, le passage évalué) et n'affiche qu'elle : les groupes et son illustration. Deux tablettes peuvent montrer deux situations différentes. Le code est redemandé pour en sortir.
 
 Pour changer la vidéo des élèves, remplacer `video/eleves.mp4`, `video/eleves.webp` (image) et `video/eleves.vtt` (sous-titres).
 

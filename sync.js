@@ -80,7 +80,6 @@ async function syncStart() {
 }
 /** Dit aux autres appareils si celui-ci est en kiosque, et sur quelle leçon */
 function presence(ref = Sync.ref) { if (!ref || !Sync.code) return; const v = S.k?.lid || '-'; if (Sync.seen === v) return; Sync.seen = v; ref.child('dev/' + Sync.me).set(v).catch(() => { }); }
-const kiosksOn = lid => Object.entries(Sync.dev).filter(([k, v]) => k !== Sync.me && v === lid).length;
 function syncStop() { try { Sync.ref?.off(); Sync.ref?.child('dev/' + Sync.me).remove(); firebase.database().ref('.info/connected').off(); } catch (e) { } Object.assign(Sync, { code: '', state: 'off', ref: null, out: {}, dev: {}, seen: null }); ['code', 'out', 'joined'].forEach(k => LS.set('relaisV.' + k, null)); }
 addEventListener('online', () => { if (Sync.code && !Sync.ref) syncStart(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Sync.code && !Sync.ref) syncStart(); });

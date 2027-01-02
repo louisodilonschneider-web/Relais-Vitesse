@@ -22,7 +22,7 @@ A.unlock = () => {
     if (left() > 0) block(); m.onclose = () => clearInterval(timer);
     const key = k => {
       if (left() > 0) return; v = k === '⌫' ? v.slice(0, -1) : v + k; dots(); if (v.length < n) return;
-      if (pinOk(v)) { LS.set(WAIT, null); LS.set('relaisV.prof', 1); close(); if (kio) { const k2 = S.k; delete S.k; go('lesson', k2); } else if (LIBRES.includes(S.v)) go('home'); else render(); return; }
+      if (pinOk(v)) { LS.set(WAIT, null); LS.set('relaisV.prof', 1); close(); if (kio) { const { cid, lid, k } = S.k; delete S.k; go('lesson', { cid, lid, lt: echauf(k) ? 'warm' : k }); } else if (LIBRES.includes(S.v)) go('home'); else render(); return; }
       const e = (LS.get(WAIT)?.n || 0) + 1; LS.set(WAIT, { n: e, until: e % 5 === 0 ? Date.now() + 30000 : 0 }); v = ''; dots(); if (e % 5 === 0) block(); else msg('Ce n\'est pas le bon code.');
     };
     x.addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) key(b.dataset.n); }); x.addEventListener('keydown', e => { if (/^\d$/.test(e.key)) key(e.key); if (e.key === 'Backspace') key('⌫'); });
@@ -48,7 +48,7 @@ const LECONS = [['1 et 2', 'Tu cours seul, tu trouves ta cible, puis tu découvr
 const QUEST = {
   m: ['pMeth', METH, ['Après mon départ, je regarde devant moi.', 'Je pars quand le donneur arrive à ma marque humaine.', 'Le témoin passe en un seul geste.'], ['r', 'r', 'dr']],
   s: ['pSoc', SOC, ['Je dis juste si l\'échange est réussi.', 'Je siffle à temps et je note le bon plot.', 'Je donne un conseil utile à mes camarades.', 'Je donne les départs et je fais tourner les rôles.'], ['j', 'c', 'o', 'g']],
-  i: ['pInv', INV, ['Je fais tout l\'échauffement sérieusement.', 'Mon groupe travaille sans attendre le professeur.', 'Je cours beaucoup de passages.', 'Nos passages s\'enchaînent sans temps mort.']] };
+  i: ['pInv', INV, ['Je fais tout l\'échauffement sérieusement.', 'Mon groupe travaille sans attendre le professeur.', 'Je cours beaucoup de passages.']] };
 
 const RT = { d: ['Donneur', 'var(--don)'], r: ['Receveur', 'var(--rec)'], j: ['Juge', 'var(--jug)'], c: ['Chronomètre', '#7A4A00'], o: ['Observateur', 'var(--jug)'], g: ['Organisateur', '#7A4A00'] }, rolT = k => `<span class="rts">${[...k].map(c => `<b class="rt" style="background:${RT[c][1]}">${RT[c][0]}</b>`).join('')}</span>`;
 let EP = LS.get('relaisV.eleve') || {};
@@ -59,7 +59,7 @@ function estPerf(d) {
   if (!d.a || !d.b) return null; const cible = d.a + d.b; if (!d.c || d.e == null) return { cible };
   return { cible, e: d.e, n: cible + d.e, s: d.c - 1 + gapIdx(d.e) };
 }
-function estPart(d, g) { const q = QUEST[g][1].map(c => d[g]?.[c[0]]).filter(x => x != null); return q.length ? { r: sum(q) / (2 * QUEST[g][1].length), n: q.length } : null; }
+function estPart(d, g) { const C = QUEST[g][1], q = C.filter(c => d[g]?.[c[0]] != null); return q.length ? { r: sum(q.map(c => d[g][c[0]] * (c[2] || 1))) / (2 * sum(C.map(c => c[2] || 1))), n: q.length } : null; }
 function estAll(d) {
   const w = settings(), p = estPerf(d), P0 = p && p.s != null ? cellPts(p.s) / 10 * w.pMot : null, parts = [['p', 'pMot', P0, 1, 1], ...['m', 's', 'i'].map(g => { const r = estPart(d, g); return [g, QUEST[g][0], r ? r.r * w[QUEST[g][0]] : null, r?.n || 0, QUEST[g][1].length]; })];
   const max = sum(PW.map(([k]) => w[k])) || 20;
@@ -94,7 +94,7 @@ const eRoles = () => `<section class="sec"><h2>Six rôles dans chaque groupe</h2
 function eNote() {
   const d = eD(), R = estAll(d), { w, p } = R, pts = Object.fromEntries(R.parts.map(x => [x[0], x])), DESC = { p: 'Ta zone réussie et ton écart à la cible.', m: 'Quand tu cours : donneur et receveur.', s: 'Quand tu ne cours pas : juge, chronomètre, observateur, organisateur.', i: 'Échauffement, autonomie, répétitions, passages qui s\'enchaînent.' }, N = { p: 'Performance', m: 'Méthode', s: 'Rôles', i: 'Investissement' };
   const sum1 = { p: p?.s != null ? (d.c === 0 ? 'Pas encore de zone réussie' : `Zone ${CT[d.c].n}, ${d.e === 0 ? 'cible atteinte' : `écart ${sg(d.e)}`}`) : p?.cible ? `Cible : plot ${p.cible}` : 'À compléter' }; for (const g of ['m', 's', 'i']) sum1[g] = pts[g][3] ? `${pts[g][3]} réponse${pts[g][3] > 1 ? 's' : ''} sur ${pts[g][4]}` : 'À compléter';
-  const ask3 = g => `${QUEST[g][1].map((c, i) => `<div class="q"><span>${QUEST[g][3] ? rolT(QUEST[g][3][i]) : ''}${QUEST[g][2][i]}</span>${seg(d[g]?.[c[0]], [[0, 'Non'], [1, 'Parfois'], [2, 'Oui']], 'eset', `data-g="${g}" data-k="${c[0]}"`)}</div>`).join('')}`;
+  const ask3 = g => `${QUEST[g][1].map((c, i) => `<div class="q"><span>${QUEST[g][3] ? rolT(QUEST[g][3][i]) : ''}${QUEST[g][2][i]}${c[2] > 1 ? ` <b>(compte double)</b>` : ''}</span>${seg(d[g]?.[c[0]], [[0, 'Non'], [1, 'Parfois'], [2, 'Oui']], 'eset', `data-g="${g}" data-k="${c[0]}"`)}</div>`).join('')}`;
   const gapB = [[-2, '−2 ou moins'], [-1, '−1'], [0, 'Cible'], [1, '+1 ou plus']];
   const better = p?.s != null && p.s < 6 ? `<p class="fait"><b>Pour gagner des points :</b> ${d.c === 0 ? 'réussissez 2 passages d\'affilée dans la zone ROUGE.' : [d.c < 4 ? `réussir la zone ${CT[d.c + 1].n} avec le même écart (${fr(cellPts(p.s + 1) / 10 * w.pMot)} points)` : '', d.e < 1 ? `gagner un plot dans la même zone (${fr(cellPts(p.s + 1) / 10 * w.pMot)} points)` : ''].filter(Boolean).join(', ou ') + '.'}</p>` : '';
   const perf = `<h3>1. Vos deux courses seul</h3><p class="small">Seul, tu cours la moitié du temps : 1 plot vaut 2 km/h. Au relais, 1 plot vaut 1 km/h.</p><p class="small muted">Plot atteint par le donneur, départ arrêté :</p>${soloGrid(5, 15, d.a, 'a')}<p class="small muted">Plot atteint par le receveur, départ lancé :</p>${soloGrid(5, 18, d.b, 'b')}${p?.cible ? `<p class="fait">Votre cible : <b>plot ${p.cible}</b>, soit ${p.cible} km/h de moyenne au relais.</p>` : ''}

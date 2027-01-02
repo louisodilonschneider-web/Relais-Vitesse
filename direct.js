@@ -1,5 +1,5 @@
 'use strict';
-/* ÉCRANS DU DIRECT : activer, relier un autre appareil avec un QR code, changer le kiosque à distance. La mécanique est dans sync.js. */
+/* ÉCRANS DU DIRECT : activer, relier un autre appareil avec un QR code. La mécanique est dans sync.js. */
 const ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode = () => { const r = crypto.getRandomValues(new Uint8Array(12)); return 'RV-' + [...r].map((x, i) => (i && i % 4 === 0 ? '-' : '') + ALPH[x % ALPH.length]).join(''); };
 /** Accepte un code tapé sans tirets ou en minuscules */

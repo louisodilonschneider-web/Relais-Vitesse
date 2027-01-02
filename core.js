@@ -1,7 +1,7 @@
 'use strict';
 /* RELAIS VITESSE — noyau : utilitaires, stockage, règles de l'article, calculs.
    Aucune donnée d'élève dans ce dossier : tout vit dans le navigateur de l'appareil. */
-const VERSION = 'V20 · 2 janvier 2027';
+const VERSION = 'V21 · 2 janvier 2027';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -137,7 +137,13 @@ const cellLv = s => s === 0 ? 1 : s <= 2 ? 2 : s <= 4 ? 3 : 4;
 const cellPts = s => [1, 2, 3, 4.5, 5.5, 7, 8][s] * 1.25; // sur 10 ; points ronds quand la performance compte 8
 /* ---------- Passages évalués : trois tentatives en relais classique (record, projet de groupe, note). Les courses inversées donnent des victoires, jamais un record ---------- */
 const racesOf = cid => ents(CL(cid).races).sort((a, b) => a.at - b.at);
-const teams = (cid, lid) => groupsOf(cid, lid).flatMap(g => g.pairs.map(p => ({ g, m: p.m.filter(s => att(cid, lid, s) === 'P') })).filter(u => u.m.length > 1));
+/** Binômes prévus dont les deux élèves sont là. Deux élèves sans partenaire dans un groupe courent ensemble ; s'il en reste un seul, son binôme est celui avec qui il a couru ses passages évalués */
+const teams = (cid, lid) => memo(`teams/${cid}/${lid}`, () => { const all = passesOf(cid); return groupsOf(cid, lid).flatMap(g => { const { duos, seul } = duosOf(cid, lid, g); if (seul) { const n = {}; all.forEach(p => { if (p.lid === lid && evalue(p) && (p.d === seul || p.r === seul)) { const o = p.d === seul ? p.r : p.d; if (gMembers(g).includes(o) && att(cid, lid, o) === 'P') n[o] = (n[o] || 0) + 1; } }); const o = Object.entries(n).sort((a, b) => b[1] - a[1])[0]; if (o) duos.push([seul, o[0]]); } return duos.map(m => ({ g, m })); }); });
+/** Ceux qui peuvent courir aujourd'hui : binômes complets, puis élèves dont le partenaire manque, réunis deux par deux */
+function duosOf(cid, lid, g) {
+  const here = g.pairs.map(p => p.m.filter(s => att(cid, lid, s) === 'P')), duos = here.filter(m => m.length > 1), seuls = here.filter(m => m.length === 1).map(m => m[0]);
+  while (seuls.length > 1) duos.push(seuls.splice(0, 2)); return { duos, seul: seuls[0] || null };
+}
 /** Passage noté dans le kiosque « Passage évalué » ou par le professeur ; ceux des autres situations sont de l'entraînement. Avant la V18, la situation n'était pas notée */
 const evalue = p => !p.sit || p.sit === 'eval';
 /** Les trois tentatives du binôme dans une leçon évaluée */
@@ -194,7 +200,22 @@ function moteur(cid, sid, lid, all = passesOf(cid), states = {}) {
 }
 const METH = [['look', 'Receveur : regard devant après le départ'], ['mark', 'Receveur : départ à la marque humaine'], ['once', 'Donneur et receveur : transmission en un geste']];
 const SOC = [['juge', 'Juge de zone exact'], ['chrono', 'Chronométrage et relevé du plot'], ['obs', 'Observateur : régule et conseille'], ['orga', 'Organisateur : départs et rotations']];
-const INV = [['warm', 'Échauffement'], ['auto', 'Autonomie'], ['reps', 'Répétitions'], ['succ', 'Succession des passages']];
+const INV = [['warm', 'Échauffement', 1], ['auto', 'Autonomie', 1], ['reps', 'Nombre de tentatives', 2]]; // le dernier nombre est le poids, sur 4
+/** Tentatives : tranches de la classe (en %) et points sur 2, fixés par Louis le 2 janvier 2027 */
+const TRANCHES = [[10, 2], [15, 1.75], [15, 1.5], [20, 1], [20, .5], [10, .25], [10, .25]];
+/** Tentatives de chaque élève dans une leçon : relais notés et courses comptées par le professeur. Dans une même zone on garde le plus grand des deux, sinon la même course compterait deux fois */
+const essaisL = (cid, lid) => memo(`essais/${cid}/${lid}`, () => {
+  const Z = {}, n = {}, add = (k, s, x) => { const z = Z[k] = Z[k] || {}, e = z[s] = z[s] || [0, 0]; e[x]++; };
+  for (const p of passesOf(cid)) if (p.lid === lid) for (const s of [p.d, p.r]) add(p.sit || 'z' + (p.ep || 1), s, 0);
+  for (const [k, o] of Object.entries(CL(cid).runs?.[lid] || {})) for (const [s, v] of Object.entries(o)) Object.keys(v).forEach(() => add(k, s, 1));
+  for (const o of Object.values(Z)) for (const [s, e] of Object.entries(o)) n[s] = (n[s] || 0) + Math.max(...e); return n;
+});
+/** Classement de la classe, du début de la séquence jusqu'à la leçon : { élève: { n, ici, rang, sur, pts } }. À égalité, même rang et mêmes points */
+const essaisOf = (cid, lid) => memo(`rang/${cid}/${lid}`, () => {
+  const L = lessonsOf(cid), T = L.slice(0, L.findIndex(l => l.id === lid) + 1), R = studentsOf(cid).filter(s => T.some(l => att(cid, l.id, s.id) === 'P')).map(s => ({ id: s.id, n: sum(T.map(l => essaisL(cid, l.id)[s.id] || 0)), ici: essaisL(cid, lid)[s.id] || 0 })), N = R.length;
+  if (!R.some(x => x.n)) return {}; let c = 0; const B = TRANCHES.map(([p]) => Math.max(1, Math.round((c += p) * N / 100)));
+  return Object.fromEntries(R.map(x => { const rang = 1 + R.filter(y => y.n > x.n).length, i = x.n ? B.findIndex(b => rang <= b) : TRANCHES.length - 1; return [x.id, { n: x.n, ici: x.ici, rang, sur: N, pts: TRANCHES[i][1] }]; }));
+});
 /** Dernière observation de l'enseignant jusqu'à cette leçon */
 function obsTeacher(cid, sid, lid, crit, grp) {
   const ls = lessonsOf(cid), i = ls.findIndex(l => l.id === lid);
@@ -207,11 +228,11 @@ function warmAuto(cid, lid, sid) {
   if (c.gam?.[lid] && att(cid, lid, sid) === 'P') v.push(Math.max(0, 1 - Object.keys(c.stops?.[lid]?.[sid] || {}).length / 4));
   return v.length ? avg(v) : null;
 }
-/** Investissement : pour chaque critère, la dernière valeur connue ; la saisie du professeur passe avant l'échauffement observé */
+/** Investissement : pour chaque critère, la dernière valeur connue ; la saisie du professeur passe avant l'échauffement observé. Les tentatives viennent du classement */
 function obsInv(cid, sid, lid) {
-  const ls = lessonsOf(cid), i = ls.findIndex(l => l.id === lid), v = [];
-  for (const [k] of INV) for (let j = i; j >= 0; j--) { const a = CL(cid).obs?.[ls[j].id]?.[sid]?.inv?.[k] ?? (k === 'warm' && (x => x == null ? null : x * 2)(warmAuto(cid, ls[j].id, sid))); if (a != null && a !== false) { v.push(a); break; } }
-  return v.length ? { r: sum(v) / (2 * v.length), from: ls[i], n: v.length } : null;
+  const ls = lessonsOf(cid), i = ls.findIndex(l => l.id === lid), v = [], e = essaisOf(cid, lid)[sid];
+  for (const [k, , po] of INV) if (k === 'reps') { if (e) v.push([e.pts, po]); } else for (let j = i; j >= 0; j--) { const a = CL(cid).obs?.[ls[j].id]?.[sid]?.inv?.[k] ?? (k === 'warm' && (x => x == null ? null : x * 2)(warmAuto(cid, ls[j].id, sid))); if (a != null && a !== false) { v.push([a, po]); break; } }
+  return v.length ? { r: sum(v.map(([a, po]) => a * po)) / (2 * sum(v.map(x => x[1]))), from: ls[i], n: v.length } : null;
 }
 function obsJudges(cid, sid, lid, all) {
   const v = []; for (const p of all) { if (p.lid !== lid) continue; if (p.r === sid && p.look != null) v.push(p.look); if ((p.r === sid || p.d === sid) && p.once != null) v.push(p.once); }
@@ -287,7 +308,7 @@ function demoClass() {
       const plan = [[1, 1, i % 4 === 3 ? 0 : 1], [1, i % 3 === 0 ? 1 : 0, 1, 1], [1, i % 2 ? 0 : 1, 1, 1]][li];
       plan.forEach((ok, j) => { const fake = { ...c }; DB.data.classes = DB.data.classes || {}; DB.data.classes[cid] = fake; const st = pairState(cid, pk(d, r)).stage; const ci = A[d] + B[r]; c.pass['x' + k++] = { lid, d, r, stage: st, ep: st ? (num === 3 ? 3 : 2) : 1, ok: !!ok, why: ok ? null : ['tard', 'tot', 'arret'][(i + j) % 3], n: ci - 2 + li + (ok ? (i + j) % 2 : -1), cible: ci, dur: 10, look: j % 3 ? 1 : 0, once: ok, at: t += 6e4 }; });
     }
-    if (num > 1) ids.forEach((s, i) => { if (!c.att[lid]?.[s]) (c.obs[lid] = c.obs[lid] || {})[s] = { soc: { juge: 1 + (i + num) % 2, chrono: i % 3 ? 2 : 1, obs: i % 4 ? 2 : 1, orga: (i + num) % 3 ? 2 : 1 }, inv: { warm: 2, auto: i % 4 ? 2 : 1, reps: num === 3 || i % 2 ? 2 : 1, succ: (i + num) % 3 ? 1 : 2 } }; });
+    if (num > 1) ids.forEach((s, i) => { if (!c.att[lid]?.[s]) (c.obs[lid] = c.obs[lid] || {})[s] = { soc: { juge: 1 + (i + num) % 2, chrono: i % 3 ? 2 : 1, obs: i % 4 ? 2 : 1, orga: (i + num) % 3 ? 2 : 1 }, inv: { warm: 2, auto: i % 4 ? 2 : 1 } }; });
   });
   c.lessons.l1.c = { warm: true, solo: true, z1: true }; c.lessons.l2.c = { warm: true, z2: true }; c.lessons.l3.c = { warm: true, z2: true, z3: true }; c.lessons.l3.eval = true;
   c.tap = { l2: { mir: {} }, l3: { rel: {}, z3: {} } }; c.gam = { l3: { at: now - 36e5, dur: 300, end: now - 36e5 + 3e5 } }; c.stops = { l3: { s3: { a: 190 }, s8: { a: 95, b: 210 } } };
