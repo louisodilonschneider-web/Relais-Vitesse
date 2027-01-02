@@ -47,15 +47,15 @@ function ouEn(cid, lid, k) {
   for (const g of groupsOf(cid, lid)) { const { duos: D2, seul } = duosOf(cid, lid, g), here = gMembers(g).filter(s => att(cid, lid, s) === 'P'); D2.forEach(m => duos(m).forEach(x => add(x, g))); all.forEach(p => { if (p.lid === lid && here.includes(p.d) && here.includes(p.r)) add([p.d, p.r], g); }); if (seul && !L.some(x => x.m.includes(seul))) seuls.push(seul); }
   return { L, seuls };
 }
-const marche = x => `<span class="etp" role="img" aria-label="Étape : ${CT[x.now].n}">${CT.map((c, i) => `<i class="${i <= x.now ? 'f k' + i : ''} ${i === x.now ? 'ici' : ''}">${c.m ? c.m + ' m' : 'Libre'}</i>`).join('')}</span>`;
 function ouG(k) {
   const { cid, lid } = S, { L, seuls } = ouEn(cid, lid, k), E = essaisL(cid, lid); if (!L.length) return empty('Formez d\'abord les groupes : le suivi se fait par binôme.');
   const N = CT.map((c, i) => L.filter(x => x.now === i).length);
   return `<div class="stack"><div class="row">${N.map((n, i) => n ? `<span class="ouk">${ctP(i)} <b class="num">${n}</b></span>` : '').join('')}</div>
-  <div class="oug">${L.map(x => `<div class="ou" style="${gStyle(x.g)}"><div class="row nw"><b class="grow">${x.m.map(s => nm(cid, s)).join(' et ')}</b>${ctP(x.now)}</div>${marche(x)}
-  <p class="small">${x.ici.acquis ? 'La zone libre ne change pas le contrat.' : x.now === 4 && x.ici.streak > 1 ? '<b>Contrat BLEU validé.</b>' : `${streakH(x.ici.streak)} ${x.ici.streak ? 'Encore une réussite' : '2 réussites'} pour ${x.now === 4 ? 'le valider' : `passer en ${CT[x.now + 1].n}`}.`}${x.pas ? ` <span class="pill ${x.pas > 0 ? 'ok' : 'warn'}">${sg(x.pas)} ${Math.abs(x.pas) > 1 ? 'contrats' : 'contrat'} aujourd'hui</span>` : ''}</p>
-  <p class="small"><b>Tentatives :</b> ${x.m.map(s => `${nm(cid, s)} <b class="num">${E[s] || 0}</b>`).join(' · ')}</p>
-  <div class="row nw"><button class="btn sm grow oui" data-a="ouP" data-k="${k}" data-m="${x.m.join()}" data-ok="1">Réussi</button><button class="btn sm grow non" data-a="ouP" data-k="${k}" data-m="${x.m.join()}" data-ok="0">Manqué</button></div></div>`).join('')}</div>
+  <p class="small muted">À côté de chaque prénom : ses tentatives dans cette leçon.</p>
+  <div class="oug">${L.map(x => `<div class="ou" style="${gStyle(x.g)}"><div class="ouh">${x.ici.acquis ? '<span></span>' : streakH(x.ici.streak)}${ctP(x.now)}</div>
+  <div class="oun">${x.m.map(s => `<p><b>${nm(cid, s)}</b><b class="num" aria-label="${pl(E[s] || 0, 'tentative')}">${E[s] || 0}</b></p>`).join('')}</div>
+  <p class="small grow">${x.ici.acquis ? 'Contrat inchangé en zone libre.' : x.now === 4 && x.ici.streak > 1 ? 'Contrat validé.' : `Encore ${x.ici.streak ? '1 réussite' : '2 réussites'} pour ${x.now === 4 ? 'valider' : CT[x.now + 1].n}.`}${x.pas ? ` <span class="pill ${x.pas > 0 ? 'ok' : 'warn'}">${sg(x.pas)} ${Math.abs(x.pas) > 1 ? 'contrats' : 'contrat'}</span>` : ''}</p>
+  <div class="oub"><button class="btn oui" data-a="ouP" data-k="${k}" data-m="${x.m.join()}" data-ok="1">Réussi</button><button class="btn non" data-a="ouP" data-k="${k}" data-m="${x.m.join()}" data-ok="0">Manqué</button></div></div>`).join('')}</div>
   ${seuls.length ? `<p class="small">${seuls.map(s => nm(cid, s)).join(', ')} : pas de partenaire pour l'instant.</p>` : ''}
   <p class="small muted">« Réussi » ou « Manqué » compte une tentative pour les deux élèves et fait avancer leur contrat. Si les élèves notent déjà leurs passages dans le kiosque, regardez seulement, sinon la course compterait deux fois.</p></div>`;
 }

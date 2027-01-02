@@ -188,8 +188,10 @@ td.me{outline:4px solid var(--ink);outline-offset:-4px}.po{display:none}
 
 .pq{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pq button{min-height:44px;padding:6px 10px;border-radius:var(--r);border:1.5px solid rgba(255,255,255,.7);background:transparent;color:#fff;font-weight:600;font-size:15px;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}.who>div{min-width:0}.pq button.on{background:#fff;color:var(--ink)}
 
-.oug{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}.ou{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-left:6px solid var(--g);border-radius:var(--r);background:var(--raised)}.ou>.row{align-items:flex-start}.ou .pill{margin-left:4px}
-.etp{display:flex;gap:3px}.etp i{flex:1;font-style:normal;font-size:12px;line-height:20px;text-align:center;font-weight:600;border:1px solid var(--line);border-radius:5px;white-space:nowrap}.etp i:not(.f){background:var(--surface);color:var(--muted)}.etp i.f{display:block;padding:0;border-color:#0000;color:#fff}.etp i.f.k2{color:var(--ink)}.etp i.ici{outline:2.5px solid var(--ink);outline-offset:1px}
+.oug{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}.ou{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--line);border-left:5px solid var(--g);border-radius:var(--r);background:var(--raised)}
+.ouh{display:flex;align-items:center;justify-content:space-between;gap:6px}.oun p{display:flex;justify-content:space-between;align-items:baseline;gap:6px;line-height:1.35}.oun p>:first-child{overflow-wrap:anywhere}.oun .num{font-size:18px}.ou>.grow{flex:1 0 auto}
+.oub{display:grid;grid-template-columns:1fr 1fr;gap:6px}.oub .btn{padding-inline:2px;font-size:14px}.vol .rung{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:640px){.oug,.vol .rung{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ou{padding:8px}.vol.open>.volb{padding-inline:10px}}@media(max-width:350px){.oub{grid-template-columns:1fr}.ouh{justify-content:flex-end}.ouh .streak{display:none}}
 .btn.oui{border-color:var(--ok);background:var(--ok);color:#fff}.btn.oui:hover{background:#245530}.btn.non{border-color:var(--bad);color:var(--bad)}.btn.non:hover{background:var(--bad-s)}
 .ouk{display:inline-flex;align-items:center;gap:5px;margin-right:6px}.ouk b{font-size:17px}.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
 @media(max-width:380px){.volb .seg button{padding-inline:8px;font-size:14px}}
