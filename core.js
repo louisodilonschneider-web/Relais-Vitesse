@@ -1,7 +1,7 @@
 'use strict';
 /* RELAIS VITESSE — noyau : utilitaires, stockage, règles de l'article, calculs.
    Aucune donnée d'élève dans ce dossier : tout vit dans le navigateur de l'appareil. */
-const VERSION = 'V25 · 2 janvier 2027';
+const VERSION = 'V26 · 2 janvier 2027';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -88,8 +88,12 @@ const ents = o => Object.entries(o || {}).map(([id, v]) => ({ ...v, id }));
 const classesList = () => ents(DB.get('classes')).filter(c => c.info).map(c => ({ id: c.id, ...c.info })).sort((a, b) => NIV.indexOf(a.level) - NIV.indexOf(b.level) || a.name.localeCompare(b.name, 'fr', { numeric: true }));
 const studentsOf = cid => ents(CL(cid).students).sort((a, b) => (a.first || '').localeCompare(b.first || '', 'fr', { sensitivity: 'base' }) || (a.last || '').localeCompare(b.last || ''));
 const ini = x => (String(x || '').match(/[A-Za-zÀ-ÿ]/) || [''])[0].toUpperCase();
-const sname = s => s ? `${s.first || ''}${s.last ? ' ' + ini(s.last) + '.' : ''}`.trim() : 'Élève retiré';
-const nm = (cid, sid) => esc(sname(CL(cid).students?.[sid])).replace(/ (?=\S{1,2}$)/, '\u00a0'); // l'initiale ne part pas seule à la ligne
+/** Prénom seul. L'initiale du nom ne s'ajoute que si deux élèves de la classe ont le même prénom (demande de Louis) */
+const norme = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const homonymes = cid => memo('homo/' + cid, () => { const n = {}; Object.values(CL(cid).students || {}).forEach(s => { const k = norme(s.first); n[k] = (n[k] || 0) + 1; }); return n; });
+const sname = (s, cid = ctx().cid) => s ? `${s.first || ''}${s.last && homonymes(cid)[norme(s.first)] > 1 ? ' ' + ini(s.last) + '.' : ''}`.trim() : 'Élève retiré';
+const deN = t => (/^[aeiouh]/.test(norme(t)) ? 'd\'' : 'de ') + t;
+const nm = (cid, sid) => esc(sname(CL(cid).students?.[sid], cid)).replace(/ (?=\S{1,2}$)/, '\u00a0'); // l'initiale ne part pas seule à la ligne
 const lessonsOf = cid => ents(CL(cid).lessons).sort((a, b) => a.num - b.num || (a.createdAt || 0) - (b.createdAt || 0));
 const att = (cid, lid, sid) => CL(cid).att?.[lid]?.[sid] || 'P';
 const presents = (cid, lid) => studentsOf(cid).filter(s => att(cid, lid, s.id) === 'P');

@@ -14,7 +14,6 @@ const derniere = () => { const t = LS.get(SAVED); return t ? `Dernière sauvegar
 /* ---------- Réunion de deux jeux de données ---------- */
 const bonneCle = k => /^[\w-]+$/.test(k) && !['__proto__', 'constructor', 'prototype'].includes(k);
 const propre = o => o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).filter(([k]) => bonneCle(k)).map(([k, v]) => [k, propre(v)])) : o;
-const norme = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 /** Date d'une saisie, ou de la suppression qui la couvre */
 function dateDe(ts, p) { let t = ts[p] || 0; for (let i = p.lastIndexOf('/'); i > 0; i = p.lastIndexOf('/', i - 1)) t = Math.max(t, ts[p.slice(0, i)] || 0); return t; }
 /** Remplace des identifiants partout : clés, valeurs, paires « a_b » */

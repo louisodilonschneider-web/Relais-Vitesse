@@ -35,7 +35,7 @@ function rencontresI(cid, lid, t) {
 }
 /** Gagnant d'une course entre deux groupes : le plus de duels gagnés, puis le premier arrivé */
 function gagneG(r) { const G = [...new Set(Object.values(r.l || {}).map(x => x.g))]; if (G.length < 2) return null; const c = g => ({ g, m: Object.fromEntries(Object.entries(r.l).filter(([, x]) => x.g === g).map(([k]) => [k, 1])) }); return vainqueur(r, c(G[0]), c(G[1]))?.g || null; }
-const victoireT = (cid, r) => { const g = r.e === 'g' && gagneG(r), w = Object.values(r.l || {}).sort((x, y) => (x.p || 99) - (y.p || 99))[0]; return g ? esc(groupsOf(cid, r.lid).find(x => x.id === g)?.name || 'Groupe retiré') : duoN(cid, w); };
+const victoireT = (cid, r) => { const g = r.e === 'g' && gagneG(r), w = Object.values(r.l || {}).sort((x, y) => (x.p || 99) - (y.p || 99))[0]; if (g) return 'de ' + esc(groupsOf(cid, r.lid).find(x => x.id === g)?.name || 'Groupe retiré'); return deN(duoN(cid, w)); };
 
 /** Façons proposées : toutes au professeur, celles qu'il a cochées au kiosque */
 const modesI = () => { const L = (S.k ? S.k.im : null) || IMK; return IMK.filter(k => L.includes(k)); };
@@ -73,7 +73,7 @@ function invH(cid, lid, prof) {
 function tirageH(cid, lid, kind) {
   const T = tiragesI(cid, lid, kind), t = T.at(-1), M = t ? rencontresI(cid, lid, t) : [], reste = M.filter(m => !m.c && m.ok).length, N = x => coteN(cid, lid, kind, x);
   if (!t) return `<div class="tir0"><p>Le tirage forme les rencontres. Dans la leçon, personne ne retombe sur un adversaire déjà affronté.</p><button class="btn pri big" data-a="invT" data-k="${kind}">Annoncer les rencontres</button></div>`;
-  return `<div class="stack"><div class="sec-h"><h3>Course ${T.length}</h3><button class="btn sm" data-a="invA" data-k="${kind}">Afficher en grand</button></div><div class="rci">${M.map(m => `<div class="${m.c ? 'fait' : ''}"><p><b>${N(m.a)}</b><span>contre</span><b>${N(m.b)}</b></p>${m.c ? `<span class="pill ok">Victoire de ${victoireT(cid, m.c)}</span>` : m.ok ? `<button class="btn pri" data-a="invGo" data-k="${t.id}" data-m="${m.id}">Courir</button>` : '<span class="pill warn">Coureur absent</span>'}</div>`).join('')}</div>
+  return `<div class="stack"><div class="sec-h"><h3>Course ${T.length}</h3><button class="btn sm" data-a="invA" data-k="${kind}">Afficher en grand</button></div><div class="rci">${M.map(m => `<div class="${m.c ? 'fait' : ''}"><p><b>${N(m.a)}</b><span>contre</span><b>${N(m.b)}</b></p>${m.c ? `<span class="pill ok">Victoire ${victoireT(cid, m.c)}</span>` : m.ok ? `<button class="btn pri" data-a="invGo" data-k="${t.id}" data-m="${m.id}">Courir</button>` : '<span class="pill warn">Coureur absent</span>'}</div>`).join('')}</div>
   ${t.x ? `<p class="small"><b>Sans adversaire cette fois :</b> ${Object.keys(t.x).map(N).join(', ').replace(/\.$/, '')}. ${Object.keys(t.x).length > 1 ? 'Ils jugent' : kind === 'g' ? 'Le groupe juge' : 'Le binôme juge'} l'arrivée.</p>` : ''}
   <div class="row"><button class="btn ${reste ? '' : 'pri big'}" data-a="invT" data-k="${kind}">${reste ? `Refaire un tirage (${pl(reste, 'rencontre')} à courir)` : `Annoncer les rencontres de la course ${T.length + 1}`}</button></div></div>`;
 }
