@@ -1,7 +1,7 @@
 'use strict';
 /* RELAIS VITESSE — noyau : utilitaires, stockage, règles de l'article, calculs.
    Aucune donnée d'élève dans ce dossier : tout vit dans le navigateur de l'appareil. */
-const VERSION = 'V18 · 2 janvier 2027';
+const VERSION = 'V19 · 2 janvier 2027';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -24,13 +24,16 @@ function writeTree(root, path, val) {
   if (val == null) { delete o[l]; for (let i = st.length - 1; i >= 0; i--) { const [p, k] = st[i]; if (!Object.keys(p[k]).length) delete p[k]; else break; } } else o[l] = clone(val);
 }
 /* Chaque saisie a sa date, pour réunir deux appareils (sauve.js). Une saisie = une feuille de l'arbre, sauf ces objets qui forment un tout. */
-const TS = 'relaisV.ts', BLOC = { students: 4, lessons: 4, perfs: 4, pass: 4, groups: 4, force: 5, gam: 4, races: 4 };
+const TS = 'relaisV.ts', BLOC = { students: 4, lessons: 4, perfs: 4, pass: 4, groups: 4, force: 5, gam: 4, races: 4, tour: 4 };
 const atomPath = p => { const k = p.split('/'), n = k[0] === 'classes' && BLOC[k[2]]; return n && k.length > n ? k.slice(0, n).join('/') : p; };
 function atoms(v, p = '', out = {}) {
   const k = p ? p.split('/') : [], n = k[0] === 'classes' && BLOC[k[2]];
   if (v && typeof v === 'object' && !(n && k.length >= n)) for (const [x, y] of Object.entries(v)) atoms(y, p ? p + '/' + x : x, out); else if (v != null) out[p] = v;
   return out;
 }
+/** Calculs gardés jusqu'au prochain changement de données */
+let MEMO = {};
+const memo = (k, f) => k in MEMO ? MEMO[k] : (MEMO[k] = f());
 const DB = {
   data: LS.get(KEY) || {}, ts: LS.get(TS) || {}, subs: new Set(), failed: false,
   persist() { if (LS.set(TS, this.ts) && LS.set(KEY, this.data)) this.failed = false; else if (!this.failed) { this.failed = true; toast('Sauvegarde impossible sur cet appareil (navigation privée ou mémoire pleine). Faites une sauvegarde depuis l\'accueil.', { cls: 'bad', ms: 8000 }); } },
@@ -49,9 +52,9 @@ const DB = {
   apply(u, ts) { for (const [p, v] of Object.entries(u)) writeTree(this.data, p, v); const old = this.ts; this.ts = ts; const d = [...new Set([...Object.keys(old), ...Object.keys(ts)])].filter(k => old[k] !== ts[k]); if (Object.keys(u).length || d.length) Remote.push(u, d); this.changed(); },
   push(p, v) { const id = uid(); this.set(p + '/' + id, v); return id; },
   /** loin : le changement vient d'un autre appareil */
-  changed(loin) { this.persist(); this.subs.forEach(f => f(!!loin)); },
+  changed(loin) { MEMO = {}; this.persist(); this.subs.forEach(f => f(!!loin)); },
 };
-addEventListener('storage', e => { if (e.key === KEY) { DB.data = LS.get(KEY) || {}; DB.ts = LS.get(TS) || {}; DB.subs.forEach(f => f()); } });
+addEventListener('storage', e => { if (e.key === KEY) { DB.data = LS.get(KEY) || {}; DB.ts = LS.get(TS) || {}; MEMO = {}; DB.subs.forEach(f => f()); } });
 
 /* ---------- Réglages ---------- */
 /* Barème fixé par Louis le 1er janvier 2027 : 8 / 4 / 4 / 4. Les anciens réglages wMot, wMeth et wSoc (10/5/5) ne sont plus lus. */
@@ -132,29 +135,33 @@ const epOf = (cid, lid, key, stage) => stage === 0 ? 1 : CL(cid).ep?.[key] || CL
 const gapIdx = e => e <= -2 ? 0 : e === -1 ? 1 : e === 0 ? 2 : 3;
 const cellLv = s => s === 0 ? 1 : s <= 2 ? 2 : s <= 4 ? 3 : 4;
 const cellPts = s => [1, 2, 3, 4.5, 5.5, 7, 8][s] * 1.25; // sur 10 ; points ronds quand la performance compte 8
-/* ---------- Passages évalués : trois tentatives qui nourrissent record, projet de groupe et course inversée ---------- */
+/* ---------- Passages évalués : trois tentatives en relais classique (record, projet de groupe, note). Les courses inversées donnent des victoires, jamais un record ---------- */
 const racesOf = cid => ents(CL(cid).races).sort((a, b) => a.at - b.at);
-/** Chaque binôme d'une course inversée vu comme une tentative. Arrivé avant le sifflet (s), il a au moins refait son plot de départ (b) */
-const raceRuns = (cid, lid) => racesOf(cid).filter(r => !lid || r.lid === lid).flatMap(r => Object.entries(r.l || {}).map(([k, x]) => ({ id: r.id + '/' + k, rid: r.id, lid: r.lid, at: r.at, d: x.d, r: x.r, ok: !!x.p, n: x.p && x.s ? x.b : null, p: x.p, stage: x.z || 0, cible: x.c ?? null, dur: r.dur || durOf(cid), nb: Object.keys(r.l).length })));
 const teams = (cid, lid) => groupsOf(cid, lid).flatMap(g => g.pairs.map(p => ({ g, m: p.m.filter(s => att(cid, lid, s) === 'P') })).filter(u => u.m.length > 1));
 /** Passage noté dans le kiosque « Passage évalué » ou par le professeur ; ceux des autres situations sont de l'entraînement. Avant la V18, la situation n'était pas notée */
 const evalue = p => !p.sit || p.sit === 'eval';
-/** Les trois premières courses du binôme dans la leçon, notées au plot ou en course inversée */
-const triesOf = (cid, lid, m, all = passesOf(cid)) => [...all.filter(p => p.lid === lid && (evalue(p) || !CL(cid).lessons?.[lid]?.eval)), ...raceRuns(cid, lid)].filter(p => p.dur === durOf(cid) && m.includes(p.d) && m.includes(p.r)).sort((a, b) => a.at - b.at).slice(0, 3);
+/** Les trois tentatives du binôme dans une leçon évaluée */
+const triesOf = (cid, lid, m, all = passesOf(cid)) => all.filter(p => p.lid === lid && evalue(p) && p.dur === durOf(cid) && m.includes(p.d) && m.includes(p.r)).slice(0, 3);
+const topPlot = l => { const v = l.filter(p => p.ok && p.n != null).map(p => p.n); return v.length ? Math.max(...v) : null; };
+/** Record du binôme avant la leçon : son meilleur relais réussi des leçons précédentes */
+function recAv(cid, lid, m, all = passesOf(cid)) { const L = lessonsOf(cid), av = new Set(L.slice(0, L.findIndex(l => l.id === lid)).map(l => l.id)); return topPlot(all.filter(p => av.has(p.lid) && p.dur === durOf(cid) && m.includes(p.d) && m.includes(p.r))); }
 /** Cible d'une équipe : ordre de la liste, sinon l'ordre inverse ; un trio a la moyenne de ses rotations */
 function cibG(cid, m) {
   const c = (a, b) => cible(cid, a, b) ?? cible(cid, b, a), v = (m.length === 2 ? [c(m[0], m[1])] : m.map((s, i) => c(s, m[(i + 1) % m.length]))).filter(x => x != null);
   return v.length ? Math.round(avg(v)) : null;
 }
-/** Projet de groupe = somme des cibles + ajustement ; réalisé = somme des meilleurs plots réussis */
-function projOf(cid, lid) {
+/** Projet de groupe = somme des records de ses binômes (leur cible s'ils n'ont pas encore de record). On constate l'écart : battu de +3, manqué de 2 */
+const projOf = (cid, lid) => memo(`proj/${cid}/${lid}`, () => {
   const all = passesOf(cid), U = teams(cid, lid);
   return groupsOf(cid, lid).map(g => {
-    const us = U.filter(u => u.g.id === g.id).map(u => { const T = triesOf(cid, lid, u.m, all), v = T.filter(p => p.ok && p.n != null).map(p => p.n); return { m: u.m, c: cibG(cid, u.m), T, best: v.length ? Math.max(...v) : null }; }), l = us.filter(x => x.c != null), x = CL(cid).projet?.[lid]?.[g.id], plus = typeof x === 'number' ? x : 0;
-    const proj = l.length ? sum(l.map(x => x.c)) + plus : null, fait = sum(l.map(x => x.best || 0)), run = l.some(x => x.best != null);
-    return { g, l, n: us.length, sans: us.length - l.length, plus, proj, fait, pc: run && proj ? fait / proj * 100 : null, ok: run && proj != null && fait >= proj, fini: l.length > 0 && l.every(x => x.T.length >= 3) };
+    const us = U.filter(u => u.g.id === g.id).map(u => { const T = triesOf(cid, lid, u.m, all), rec = recAv(cid, lid, u.m, all); return { m: u.m, rec, c: rec ?? cibG(cid, u.m), T, best: topPlot(T) }; }), l = us.filter(x => x.c != null), fa = l.filter(x => x.best != null);
+    const tous = l.length > 0 && fa.length === l.length, ec = fa.length ? sum(fa.map(x => x.best - x.c)) : null;
+    return { g, l, sans: us.length - l.length, n: us.length, proj: l.length ? sum(l.map(x => x.c)) : null, fait: fa.length ? sum(fa.map(x => x.best)) : null, nf: fa.length, tous, ec, ok: tous && ec > 0, rate: l.some(x => x.best == null && x.T.length >= 3), fini: l.length > 0 && l.every(x => x.T.length >= 3) };
   }).filter(t => t.n);
-}
+});
+/** Leçons évaluées, jusqu'à celle-ci, où le groupe de l'élève a battu son projet */
+const PROJ_N = 3;
+function projN(cid, sid, lid) { const L = lessonsOf(cid); return L.slice(0, L.findIndex(l => l.id === lid) + 1).filter(l => l.eval && projOf(cid, l.id).some(t => t.ok && t.l.some(x => x.m.includes(sid)))).length; }
 /** Rencontres entre binômes sur toute la séquence, jusqu'à la leçon donnée. bat = adversaires contre qui l'on compte plus de victoires que de défaites */
 function duels(cid, lid) {
   const L = lessonsOf(cid), i = L.findIndex(l => l.id === lid), ok = new Set(L.slice(0, i + 1).map(l => l.id)), D = {}, e = x => { const k = pk(x.d, x.r); return [k, D[k] = D[k] || { k, d: x.d, r: x.r, adv: {}, bat: 0, per: 0 }]; };
@@ -164,22 +171,22 @@ function duels(cid, lid) {
   return D;
 }
 const tetes = D => { const m = Math.max(0, ...Object.values(D).map(x => x.bat)); return m ? Object.values(D).filter(x => x.bat === m) : []; };
-/** Bonus d'une leçon évaluée : 1 point si le projet de groupe est tenu, 1 point au binôme (ou aux ex æquo) qui a battu le plus de binômes */
+/** Bonus d'une leçon évaluée : 1 point si le projet de groupe a été battu dans 3 leçons, 1 point au binôme (ou aux ex æquo) qui a battu le plus de binômes */
 function bonusOf(cid, sid, lid) {
-  if (!CL(cid).lessons?.[lid]?.eval) return { proj: false, race: false, n: 0 };
-  const proj = projOf(cid, lid).some(t => t.ok && gMembers(t.g).includes(sid)), race = tetes(duels(cid, lid)).some(x => x.d === sid || x.r === sid);
-  return { proj, race, n: +proj + +race };
+  if (!CL(cid).lessons?.[lid]?.eval) return { proj: false, race: false, n: 0, pn: 0 };
+  const pn = projN(cid, sid, lid), proj = pn >= PROJ_N, race = memo(`tetes/${cid}/${lid}`, () => tetes(duels(cid, lid))).some(x => x.d === sid || x.r === sid);
+  return { proj, race, pn, n: +proj + +race };
 }
 
 function moteur(cid, sid, lid, all = passesOf(cid), states = {}) {
   let bestS = null, tried = false, L = all.filter(p => p.lid === lid && (p.d === sid || p.r === sid));
-  if (CL(cid).lessons?.[lid]?.eval) L = [...L.filter(evalue), ...raceRuns(cid, lid).filter(p => p.d === sid || p.r === sid)].sort((a, b) => a.at - b.at).slice(0, 3); // leçon évaluée : trois tentatives
+  if (CL(cid).lessons?.[lid]?.eval) L = L.filter(evalue).slice(0, 3); // leçon évaluée : trois tentatives
   for (const p of L) {
     if (p.stage < 1) continue;
     const c = pCible(cid, p); if (p.n == null || c == null) continue;
     tried = true; if (!p.ok) continue;
     const k = pk(p.d, p.r), st = states[k] = states[k] || pairState(cid, k, all);
-    const ci = Math.max(1, Math.min(p.stage, p.rid ? p.stage : st.after[p.id] || 0)) - 1, e = p.n - c, s = ci + gapIdx(e);
+    const ci = Math.max(1, Math.min(p.stage, st.after[p.id] || 0)) - 1, e = p.n - c, s = ci + gapIdx(e);
     if (!bestS || s > bestS.s) bestS = { s, ci, e, p };
   }
   if (!bestS && tried) bestS = { s: 0, ci: 0, e: null, p: null };

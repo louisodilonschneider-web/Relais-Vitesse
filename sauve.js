@@ -59,7 +59,7 @@ async function classesSupprimees(j) {
   for (const [cid, c] of Object.entries(L)) { const p = 'classes/' + cid, q = p + '/info/name'; if (cid.startsWith('demo') || R[cid] || !j.ts[p]) continue;
     if (j.ts[p] > (DB.ts[q] || 0) && await ask(`Supprimer ${esc(c.info?.name || 'cette classe')} ici aussi ?`, 'Cette classe a été supprimée sur l\'autre appareil. Si vous annulez, elle reste ici.', 'Supprimer la classe', true)) { j.ts = { ...j.ts, [p]: now }; await VID.delClass(cid).catch(() => { }); } else { oublie(j.ts, p); DB.ts[q] = now; } }
 }
-const QUOI = { students: ['élève', 'élèves'], lessons: ['leçon', 'leçons'], perfs: ['course seul', 'courses seul'], pass: ['relais', 'relais'], groups: ['composition de groupes', 'compositions de groupes'], runs: ['course comptée', 'courses comptées'], tap: ['observation de couleur', 'observations de couleur'], stops: ['arrêt', 'arrêts'], races: ['course inversée', 'courses inversées'] };
+const QUOI = { students: ['élève', 'élèves'], lessons: ['leçon', 'leçons'], perfs: ['course seul', 'courses seul'], pass: ['relais', 'relais'], groups: ['composition de groupes', 'compositions de groupes'], runs: ['course comptée', 'courses comptées'], tap: ['observation de couleur', 'observations de couleur'], stops: ['arrêt', 'arrêts'], races: ['course inversée', 'courses inversées'], tour: ['tournoi', 'tournois'] };
 function bilan(n, u) {
   const l = Object.entries(QUOI).filter(([k]) => n.add[k]).map(([k, [s, p]]) => pl(n.add[k], s, p)), reste = Object.entries(n.add).filter(([k]) => !QUOI[k] && k !== 'info').reduce((s, [, v]) => s + v, 0);
   if (reste) l.push(pl(reste, 'autre saisie', 'autres saisies')); const r = [];

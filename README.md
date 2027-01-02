@@ -25,6 +25,6 @@ Ce dépôt ne contient et ne doit contenir **aucune donnée d'élève**. Prénom
 Bouton **Sauvegarde** de l'accueil enseignant : envoyer un fichier depuis un appareil, le recevoir sur l'autre, et inversement. Les données se complètent ; en cas de différence, la saisie la plus récente est gardée. Les vidéos ne sont pas dans le fichier.
 
 ## Fichiers
-`core.js` règles et calculs, `ui.js` écrans de l'enseignant et du kiosque, `eleves.js` accueil, verrou et espace élèves, `media.js` chrono et vidéo, `contenu.js` textes de la séquence, `sauve.js` sauvegarde et échange par fichier, `lecon.js` contenu d'une leçon (échauffement, zones, passage évalué), `lecon1.js` leçon 1, `sync.js` et `direct.js` mise à jour en direct entre appareils, `vendor/` bibliothèques Firebase (Apache 2.0) et QR code (MIT) servies par le site, `sw.js` mode hors ligne.
+`core.js` règles et calculs, `ui.js` écrans de l'enseignant et du kiosque, `eleves.js` accueil, verrou et espace élèves, `media.js` chrono et vidéo, `contenu.js` textes de la séquence, `sauve.js` sauvegarde et échange par fichier, `lecon.js` contenu d'une leçon (échauffement, zones, passage évalué), `rencontres.js` historique des courses inversées, classements et tournoi, `lecon1.js` leçon 1, `sync.js` et `direct.js` mise à jour en direct entre appareils, `vendor/` bibliothèques Firebase (Apache 2.0) et QR code (MIT) servies par le site, `sw.js` mode hors ligne.
 ## Ancien site
 « Sprint EPS » (mai 2026) reste accessible dans `ancien/`.
