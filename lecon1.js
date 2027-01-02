@@ -2,9 +2,8 @@
 /* LEÇON 1 EN TROIS VOLETS : départ arrêté, départ lancé, relais. Les mêmes schémas et les mêmes textes servent à la page élève et à la fiche PDF.
    Repères fixes : relais de 10 s, donc course seul de 5 s et un plot tous les 2,78 m. */
 const L1 = { dur: 10, elan: 10, frein: 15, pdf: 'docs/lecon-1.pdf' };
-const EX = { src: 'video/eleves.mp4', vtt: 'video/eleves.vtt' };
-const L1V = { // extraits de la grande vidéo (de, a : en secondes). Pour mettre une vidéo à part : { src, poster, vtt }, sans de ni a
-  arrete: { src: 'video/lecon1-depart-arrete.mp4', poster: 'video/lecon1-depart-arrete.webp', vtt: 'video/lecon1-depart-arrete.vtt' }, lance: { ...EX, de: 59.45, a: 68.6 }, relais: { src: 'video/lecon1-relais.mp4', poster: 'video/lecon1-relais.webp', vtt: 'video/lecon1-relais.vtt' } };
+const L1V = { // une courte vidéo par volet ; de et a (en secondes) permettent de n'en montrer qu'un extrait
+  arrete: { src: 'video/lecon1-depart-arrete.mp4', poster: 'video/lecon1-depart-arrete.webp', vtt: 'video/lecon1-depart-arrete.vtt' }, lance: { src: 'video/lecon1-depart-lance.mp4', poster: 'video/lecon1-depart-lance.webp', vtt: 'video/lecon1-depart-lance.vtt' }, relais: { src: 'video/lecon1-relais.mp4', poster: 'video/lecon1-relais.webp', vtt: 'video/lecon1-relais.vtt' } };
 const l1m = n => (n * spacing(L1.dur)).toFixed(1).replace('.', ',');
 const CO = { don: 'var(--don)', rec: 'var(--rec)', obs: 'var(--jug)', org: '#7A4A00', att: '#6f695f' };
 const SP = fr(spacing(L1.dur), 2);
